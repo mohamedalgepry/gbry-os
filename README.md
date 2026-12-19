@@ -1,23 +1,39 @@
 # Moalgebry OS on Debian, with the Deepin desktop
 
-A Debian 13 (trixie) live image with the Deepin desktop environment, built so the
-first thing it does is prove itself: the CI builds the ISO, boots it in a virtual
-machine and keeps the frames.
+A Debian 13 (`trixie`) live image with the Deepin desktop environment, built here
+and proved by booting it: the CI builds the ISO, boots it in a virtual machine
+under BIOS and UEFI, and keeps the frames.
 
-## What is in here
+## Status
 
-- `ci/build-iso.sh` builds the ISO with Debian's own live-build, inside a
-  `debian:trixie` container so the build tools match the distribution being built.
-- `ci/boot-iso.py` boots the ISO under QEMU and photographs the boot, so "it works"
-  is a picture and a serial log, not a claim.
-- `.github/workflows/build-iso.yml` runs both on every push and keeps the frames.
+Early. The first milestone is an ISO that boots to a working desktop, with no
+customisation at all. Branding, the installer, the welcome window, icons and
+fingerprint support come after that.
 
-## Where the desktop comes from
+The desktop does not come from Debian: trixie ships the Deepin applications but
+not the desktop itself (no `dde-daemon`, `startdde`, `dde-dock`, `dde-launcher`,
+`dde-desktop`, `dde-control-center`, no `dde` metapackage). The desktop packages
+come from the GXDE archive for Debian 13, `https://repo.gxde.top/gxde-os/lizhi`,
+which is a third-party repository and a continuation of the Deepin desktop.
 
-Debian 13 ships the Deepin applications but not the desktop itself: there is no
-`dde-daemon`, `startdde`, `dde-dock`, `dde-launcher`, `dde-desktop` or
-`dde-control-center` anywhere in trixie or sid, and no `dde` metapackage. The
-desktop components come from the GXDE archive for Debian 13 (`lizhi`), which is a
-third-party repository and a continuation of the Deepin desktop rather than the
-Deepin project's own build. That is a deliberate, visible choice, recorded here so
-nobody has to rediscover it.
+## Build
+
+    bash ci/build-iso.sh dist build
+
+That runs Debian's `live-build` inside a `debian:trixie` container and writes an
+ISO into `dist/`. It needs Docker and a good network connection: most of the time
+is spent downloading packages. Prefer running it on GitHub Actions (the
+`Build and boot the image` workflow) rather than on a laptop.
+
+## Boot it
+
+    MOALGEBRY_CI_FIRMWARE=bios python3 ci/boot-iso.py dist/*.iso frames-bios
+
+Frames land in `frames-bios/`, one every couple of seconds, each stamped with the
+second since power-on; `boot-frames.txt` is the index and `serial.log` is the
+guest's console.
+
+## Working on it with an AI assistant
+
+See `AGENTS.md`. The short version: branches and pull requests, never `main`,
+never delete, and do the heavy work on CI.

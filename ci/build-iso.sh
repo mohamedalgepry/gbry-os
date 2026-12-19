@@ -92,7 +92,12 @@ docker run --privileged --rm \
                 --linux-flavours amd64
         fi
         bash /work/build.sh
-        cp -v live-image-amd64.hybrid.iso /out/
+        # live-build names the file after --image-name, so it is found rather than
+        # assumed: a hard-coded name silently wrote nothing and the job failed at
+        # the copy instead of at the build.
+        iso=$(ls -1 *.hybrid.iso | head -1)
+        test -s "$iso"
+        cp -v "$iso" /out/
     '
 
 echo "ISO written to $out"

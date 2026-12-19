@@ -1,0 +1,8 @@
+build/
+dist/
+frames-bios/
+frames-uefi/
+*.iso
+*.img
+*.qcow2
+__pycache__/
