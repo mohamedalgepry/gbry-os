@@ -50,8 +50,12 @@ jobs:
             frames-bios/*.png
             frames-bios/boot-frames.txt
             frames-bios/serial.log
+            frames-bios/tour/*.png
+            frames-bios/tour-frames.txt
             frames-uefi/*.png
             frames-uefi/boot-frames.txt
             frames-uefi/serial.log
+            frames-uefi/tour/*.png
+            frames-uefi/tour-frames.txt
           if-no-files-found: ignore
           retention-days: 3

@@ -6,6 +6,8 @@ the screen has looked like a desktop for a few frames in a row, or when the time
 allowed runs out.
 """
 import json
+import re
+import shutil
 import os
 import socket
 import subprocess
@@ -111,8 +113,14 @@ while time.monotonic() - start < limit:
     frames.append((index, round(elapsed, 1), colours, size, path.name))
     print(f"frame {index:03d} at {elapsed:.1f}s: {size} {colours} colours")
     desktop_streak = desktop_streak + 1 if colours > 200 and size[0] >= 1024 else 0
-    if desktop_streak >= 3:
+    # The desktop is not the end of the run any more: the tour walks through the
+    # screens afterwards, so a run only stops early once it has had time for that,
+    # and otherwise when the guest shuts itself down or the time limit is reached.
+    if desktop_streak >= 3 and elapsed >= 300:
         print("a desktop has been on screen for three frames: stopping here")
+        break
+    if process.poll() is not None:
+        print("the guest powered itself off: stopping here")
         break
     time.sleep(2.5)
 
@@ -120,6 +128,30 @@ with (out / "boot-frames.txt").open("w") as handle:
     handle.write("index\tseconds\tcolours\twidth\theight\tfile\n")
     for row in frames:
         handle.write(f"{row[0]:03d}\t{row[1]}\t{row[2]}\t{row[3][0]}\t{row[3][1]}\t{row[4]}\n")
+
+# The tour inside the guest announces each screen on the serial console with the
+# guest's uptime, which runs on the same clock as the frames below. Each name is
+# attached to the first frame at or after its announcement, so the picture kept for
+# "control center" is the picture of the control center and nothing else.
+tour = []
+if serial.exists():
+    for line in serial.read_text(errors="replace").splitlines():
+        match = re.search(r"GBRY-TOUR (\d+) (\S+)", line)
+        if not match:
+            continue
+        seconds, name = int(match.group(1)), match.group(2)
+        after = [row for row in frames if row[1] >= seconds] or frames[-1:]
+        row = after[0]
+        tour.append((name, seconds, row[1], row[4]))
+tour_dir = out / "tour"
+tour_dir.mkdir(exist_ok=True)
+with (out / "tour-frames.txt").open("w") as handle:
+    handle.write("screen\tguest seconds\tframe seconds\tfile\n")
+    for name, guest_seconds, frame_seconds, filename in tour:
+        handle.write(f"{name}\t{guest_seconds}\t{frame_seconds}\t{name}.png\n")
+        shutil.copyfile(out / filename, tour_dir / f"{name}.png")
+if tour:
+    print(f"tour screens named: {', '.join(name for name, _, _, _ in tour)}")
 
 try:
     sender({"execute": "quit"})

@@ -156,6 +156,8 @@ firmware-linux-free
 lightdm
 network-manager
 sudo
+xdotool
+locales
 LIST
 
 # The live session logs itself in: this image exists to be looked at, and a
@@ -178,6 +180,94 @@ if id user >/dev/null 2>&1; then
 fi
 HOOK
 chmod +x config/hooks/live/0100-autologin.hook.chroot
+
+# A guided tour of the running system, so the evidence is a set of pictures of the
+# real desktop rather than a description of one. The script runs at login, walks
+# through the screens, and announces each one on the serial console with the
+# guest's uptime, which is the same clock the boot harness stamps its frames with.
+# That is how a frame gets a name: the harness matches each announcement to the
+# first frame at or after that second.
+cat > config/hooks/live/0200-tour.hook.chroot <<'HOOK'
+#!/bin/sh
+set -e
+mkdir -p /usr/local/bin /etc/xdg/autostart
+cat > /usr/local/bin/gbry-tour <<'TOUR'
+#!/bin/sh
+# Walk through the desktop and announce each screen. Nothing here is allowed to
+# stop the desktop from starting: every step is best effort.
+say() { printf 'GBRY-TOUR %s %s\n' "$(cut -d. -f1 /proc/uptime)" "$1" > /dev/console 2>/dev/null || true; }
+pause() { sleep "${1:-12}"; }
+export DISPLAY=:0
+
+pause 15
+say desktop
+pause 12
+
+if command -v xdotool >/dev/null 2>&1; then
+    xdotool key super || true
+    pause 4
+    say launcher
+    pause 12
+    xdotool key Escape || true
+fi
+
+for app in dde-control-center dde-file-manager deepin-terminal; do
+    if command -v "$app" >/dev/null 2>&1; then
+        "$app" >/dev/null 2>&1 &
+        pid=$!
+        pause 8
+        say "$app"
+        pause 12
+        kill "$pid" 2>/dev/null || true
+        pause 3
+    else
+        say "missing-$app"
+    fi
+done
+
+if command -v spark-store >/dev/null 2>&1; then
+    spark-store >/dev/null 2>&1 &
+    pid=$!
+    pause 10
+    say store
+    pause 12
+    kill "$pid" 2>/dev/null || true
+else
+    say missing-store
+fi
+
+# The same file manager in Arabic, to show the translated interface.
+if command -v dde-file-manager >/dev/null 2>&1; then
+    LANG=ar_EG.UTF-8 LANGUAGE=ar dde-file-manager >/dev/null 2>&1 &
+    pid=$!
+    pause 10
+    say files-arabic
+    pause 12
+    kill "$pid" 2>/dev/null || true
+fi
+
+say done
+pause 5
+systemctl poweroff || true
+TOUR
+chmod +x /usr/local/bin/gbry-tour
+
+cat > /etc/xdg/autostart/gbry-tour.desktop <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Gbry tour
+Exec=/usr/local/bin/gbry-tour
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+DESKTOP
+
+# Arabic must exist as a locale before an application can be shown in it.
+if [ -f /etc/locale.gen ]; then
+    sed -i 's/^# *ar_EG.UTF-8 UTF-8/ar_EG.UTF-8 UTF-8/' /etc/locale.gen
+    locale-gen || true
+fi
+HOOK
+chmod +x config/hooks/live/0200-tour.hook.chroot
 
 lb build
 INNER
