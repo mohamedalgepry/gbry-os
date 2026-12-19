@@ -45,6 +45,18 @@ PREF
 cp config/archives/gxde.pref.chroot config/archives/gxde.pref.binary
 
 mkdir -p config/hooks/live
+# The GXDE archive is https and the chroot starts without a certificate bundle, so
+# its first apt update fails with "certificate verify failed" and the desktop
+# package is then simply "unable to locate". The bundle is installed during the
+# bootstrap, while apt is still talking to Debian over http.
+cat > config/hooks/live/0001-ca-certificates.hook.bootstrap <<'HOOK'
+#!/bin/sh
+set -e
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates
+HOOK
+chmod +x config/hooks/live/0001-ca-certificates.hook.bootstrap
+
 cat > config/hooks/live/0005-report-pinning.hook.chroot <<'HOOK'
 #!/bin/sh
 # Say out loud which archive each of these came from: a boot loader from deepin's
