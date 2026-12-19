@@ -33,6 +33,7 @@ Two things this project is **not**:
 | The GXDE archive is pinned, not trusted wholesale | It carries 183 package names Debian also ships, 178 of them at a different version. `grub-common` and `grub-efi-amd64` come as `3:2.12-1deepin20`, whose epoch outranks Debian's `2.12-9+deb13u4`, and `calamares` and `ffmpeg` also differ. Without a pin, apt takes the highest version and silently swaps Debian's boot loader for Deepin's fork. The pin lives in `config/archives/gxde.pref.chroot` (see `ci/build-iso.sh`). |
 | The archive's signing key is imported, not skipped | Key fingerprint `BCC6 D7F0 7130 C0FA 3266 9066 FD6E EA1F 20CD 4B27`, uid `gfdgd_xi <3025613752@qq.com>`. It is fetched from Ubuntu's keyserver, not from the archive it signs, and the build refuses to continue if the fingerprint does not match. GXDE's own instructions add the archive with `trusted=true` and publish no key; the key was cross-checked against the email that signs GXDE's git commits. |
 | No KDE | Upstream GXDE documentation says installing KDE alongside GXDE breaks the desktop. |
+| The owner's emblem stays as it is | Owner decision, 19 December 2026: it is his own mark. Never redraw, restyle or replace it; the wordmark is the text "Gbry" beside it, never inside it. Assets and their provenance are in `branding/README.md`. |
 | Calamares for the installer | Standard, configurable, and its branding module is how the installer will look like Gbry. |
 
 ## 3. Rules of work

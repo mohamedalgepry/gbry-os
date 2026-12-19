@@ -37,7 +37,7 @@ Status words: **done** (there is evidence in a build or a frame), **partial**
 | 12 | A store | **not started** | `spark-store` is not installed. The tour records `missing-store` instead of pretending |
 | 13 | Boot in under 7 seconds | **not measured** | No measurement exists. Nothing has been tuned |
 | 14 | Arabic interface, right to left, Arabic first | **not started** | No Arabic locale is generated in the image by default; the tour only runs one application under `LANG=ar_EG.UTF-8` to show translation coverage |
-| 15 | Gbry branding across boot, greeter, desktop, installer | **partial** | ISO volume name `GBRY_OS` and application string "Gbry OS" only. The greeter still shows GXDE's own branding |
+| 15 | Gbry branding across boot, greeter, desktop, installer | **partial** | The ISO volume name is `GBRY_OS` and the application string is "Gbry OS"; the greeter still shows GXDE's own branding. Assets exist in `branding/` (app icon, greeter and installer backgrounds, wordmark) but **nothing copies them into the image yet** |
 | 16 | Repository rules: branch and PR, never `main`, never delete, old repositories untouched | **done** | `AGENTS.md` section 3; git history |
 
 Anything in this table that you find to be false is a finding. Say which row, and
