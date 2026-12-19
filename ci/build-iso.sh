@@ -283,6 +283,42 @@ fi
 HOOK
 chmod +x config/hooks/live/0200-tour.hook.chroot
 
+cat > config/hooks/live/0300-diag.hook.chroot <<'HOOK'
+#!/bin/sh
+set -e
+cat > /usr/local/bin/gbry-diag <<'DIAG'
+#!/bin/sh
+say() { printf 'GBRY-DIAG %s\n' "$*" > /dev/console 2>/dev/null || true; }
+say "start"
+say "xsessions: $(ls /usr/share/xsessions 2>/dev/null | tr '\n' ' ')"
+say "autologin: $(tr '\n' '|' < /etc/lightdm/lightdm.conf.d/50-autologin.conf 2>/dev/null)"
+say "autologin groups: $(getent group autologin 2>/dev/null)"
+say "user groups: $(id user 2>/dev/null)"
+say "failed units:"
+systemctl --failed --no-pager 2>&1 | sed 's/^/GBRY-DIAG   /' > /dev/console 2>/dev/null || true
+say "lightdm:"
+journalctl -b -u lightdm --no-pager -n 80 2>&1 | sed 's/^/GBRY-DIAG   /' > /dev/console 2>/dev/null || true
+say "session:"
+journalctl -b -u 'startdde*' -u 'gxde*' -u 'dde*' --no-pager -n 80 2>&1 | sed 's/^/GBRY-DIAG   /' > /dev/console 2>/dev/null || true
+say "end"
+DIAG
+chmod +x /usr/local/bin/gbry-diag
+
+cat > /etc/systemd/system/gbry-diag.service <<'UNIT'
+[Unit]
+Description=Report boot, lightdm and session state on the serial console
+After=graphical.target lightdm.service
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 90
+ExecStart=/usr/local/bin/gbry-diag
+[Install]
+WantedBy=multi-user.target
+UNIT
+ln -sf /etc/systemd/system/gbry-diag.service /etc/systemd/system/multi-user.target.wants/gbry-diag.service
+HOOK
+chmod +x config/hooks/live/0300-diag.hook.chroot
+
 lb build
 INNER
 chmod +x "$work/build.sh"
@@ -305,7 +341,7 @@ docker run --privileged --rm \
                 --mirror-chroot http://deb.debian.org/debian \
                 --mirror-binary http://deb.debian.org/debian \
                 --debian-installer none \
-                --bootappend-live "boot=live components quiet splash" \
+                --bootappend-live "boot=live components quiet splash console=ttyS0,115200" \
                 --iso-application "Gbry OS" \
                 --iso-publisher "Gbry" \
                 --iso-volume "GBRY_OS" \
