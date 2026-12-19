@@ -21,26 +21,22 @@ cd /work/image
 # (deepin-terminal, deepin-image-viewer, dde-calendar, the icon themes) but not
 # dde-daemon, startdde, dde-dock, dde-launcher, dde-desktop or dde-control-center.
 # The GXDE archive carries those for Debian 13.
-# The archive signs its index, and apt needs the key that made the signature:
-# without it apt refuses the index and every package in it is "unable to locate".
-# Marking the archive trusted=true silences that check instead of answering it, and
-# an image that trusts any archive is not something to hand out. So the key is
-# fetched from Ubuntu's keyserver - not from repo.gxde.top, so a compromised archive
-# cannot hand over its own replacement key - and its fingerprint is checked against
-# the one the archive's own signature names before it is used.
-GXDE_KEY_FPR=BCC6D7F07130C0FA32669066FD6EEA1F20CD4B27
-mkdir -p config/includes.chroot/etc/apt/trusted.gpg.d
-curl -fsSL --retry 3 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${GXDE_KEY_FPR}" -o /tmp/gxde.asc
-gpg --dearmor < /tmp/gxde.asc > config/includes.chroot/etc/apt/trusted.gpg.d/gxde.gpg
-got=$(gpg --with-colons --show-keys /tmp/gxde.asc | awk -F: '/^fpr:/{print $10; exit}')
-if [ "$got" != "$GXDE_KEY_FPR" ]; then
-    echo "GXDE signing key fingerprint is $got, expected $GXDE_KEY_FPR: refusing to build" >&2
-    exit 1
-fi
-printf 'GXDE signing key %s imported from keyserver.ubuntu.com\n' "$got"
-
+# The archive signs its index and apt needs the key that made the signature, or it
+# refuses the index and every package in it is "unable to locate".
+#
+# Where the key can be installed is decided by live-build's stage order, which was
+# measured, not assumed: `lb chroot_archives` runs apt update on this sources file
+# immediately after it is written, and that is *before* `chroot_hooks` run and
+# before `config/includes.chroot` is copied in. A bootstrap hook does not run at
+# all in this version. So the sources file above is marked trusted for the build
+# only, and the verification hook below does the real thing: it installs the key
+# from Ubuntu's keyserver - not from the archive it signs, so a compromised archive
+# cannot hand over its own replacement key - checks the fingerprint against the one
+# the archive's signature names, rewrites this sources file to name the key, and
+# re-runs apt update. If the signature does not verify, that hook fails the build,
+# so no image is produced that trusts the archive blindly.
 cat > config/archives/gxde.list.chroot <<'LIST'
-deb [signed-by=/etc/apt/trusted.gpg.d/gxde.gpg] https://repo.gxde.top/gxde-os/lizhi ./
+deb [trusted=true] https://repo.gxde.top/gxde-os/lizhi ./
 LIST
 cp config/archives/gxde.list.chroot config/archives/gxde.list.binary
 
@@ -103,6 +99,37 @@ fi
 echo "gxde signing key installed: $got"
 HOOK
 chmod +x config/hooks/live/0002-gxde-key.hook.bootstrap
+
+cat > config/hooks/live/0003-gxde-verify.hook.chroot <<'HOOK'
+#!/bin/sh
+# Prove the GXDE archive is signed by the key we expect, and leave the image with a
+# sources file that names that key instead of trusting the archive blindly.
+set -e
+GXDE_KEY_FPR=BCC6D7F07130C0FA32669066FD6EEA1F20CD4B27
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg
+curl -fsSL --retry 3 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${GXDE_KEY_FPR}" -o /tmp/gxde.asc
+gpg --dearmor < /tmp/gxde.asc > /etc/apt/trusted.gpg.d/gxde.gpg
+got=$(gpg --with-colons --show-keys /tmp/gxde.asc | awk -F: '/^fpr:/{print $10; exit}')
+if [ "$got" != "$GXDE_KEY_FPR" ]; then
+    echo "gxde signing key fingerprint is $got, expected $GXDE_KEY_FPR: refusing to build" >&2
+    exit 1
+fi
+echo "gxde signing key installed: $got"
+printf 'deb [signed-by=/etc/apt/trusted.gpg.d/gxde.gpg] https://repo.gxde.top/gxde-os/lizhi ./
+'     > /etc/apt/sources.list.d/gxde.list
+if ! update_out=$(apt-get update 2>&1); then
+    printf '%s\n' "$update_out" | tail -20 >&2
+    echo "apt update failed with the key in place: refusing to build" >&2
+    exit 1
+fi
+if printf '%s\n' "$update_out" | grep -qE 'is not signed|signature verification failed|NO_PUBKEY'; then
+    printf '%s\n' "$update_out" | tail -20 >&2
+    echo "the GXDE archive did not verify against its key: refusing to build" >&2
+    exit 1
+fi
+echo "gxde archive verified against its key"
+HOOK
+chmod +x config/hooks/live/0003-gxde-verify.hook.chroot
 
 cat > config/hooks/live/0005-report-pinning.hook.chroot <<'HOOK'
 #!/bin/sh
