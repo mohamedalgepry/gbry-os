@@ -1,0 +1,49 @@
+name: Build and boot the image
+# One job, in order: build the ISO, boot it under BIOS, boot it again under UEFI,
+# keep the frames. A picture of a desktop that came from this build is the only
+# thing that counts as the image working.
+on:
+  push: {branches: [main]}
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  image:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: What the build and the harness need
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf python3-pil
+      - name: Build the ISO
+        run: bash ci/build-iso.sh dist build
+      - name: Boot it under BIOS and photograph it
+        env:
+          MOALGEBRY_CI_FIRMWARE: bios
+        run: |
+          iso=$(ls dist/*.iso | head -1)
+          echo "booting $iso"
+          python3 ci/boot-iso.py "$iso" frames-bios
+      - name: Boot it under UEFI and photograph it
+        if: always()
+        env:
+          MOALGEBRY_CI_FIRMWARE: uefi
+        run: |
+          iso=$(ls dist/*.iso | head -1)
+          python3 ci/boot-iso.py "$iso" frames-uefi
+      - name: Keep the frames and the logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: frames
+          path: |
+            frames-bios/*.png
+            frames-bios/boot-frames.txt
+            frames-bios/serial.log
+            frames-uefi/*.png
+            frames-uefi/boot-frames.txt
+            frames-uefi/serial.log
+          if-no-files-found: ignore
+          retention-days: 3
