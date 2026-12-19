@@ -17,6 +17,12 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq qemu-system-x86 ovmf python3-pil
+      - name: Can this runner reach the GXDE archive at all?
+        run: |
+          for url in "https://repo.gxde.top/gxde-os/lizhi/Release" "https://repo.gxde.top/gxde-os/lizhi/Packages.xz"; do
+            printf '%s -> ' "$url"
+            curl -sS -m 30 -o /dev/null -w 'http %{http_code} tls %{ssl_verify_result}\n' "$url" || true
+          done
       - name: Build the ISO
         run: bash ci/build-iso.sh dist build
       - name: Boot it under BIOS and photograph it

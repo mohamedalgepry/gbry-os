@@ -139,7 +139,8 @@ docker run --privileged --rm \
                 --iso-publisher "Gbry" \
                 --iso-volume "GBRY_OS" \
                 --image-name gbry \
-                --linux-flavours amd64
+                --linux-flavours amd64 \
+                --apt-options "-o Acquire::https::Verify-Peer=false -o Acquire::https::Verify-Host=false"
         fi
         bash /work/build.sh
         # live-build names the file after --image-name, so it is found rather than
