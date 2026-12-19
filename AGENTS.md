@@ -5,7 +5,7 @@ working on this project, and it is kept current by the agent that owns the build
 
 ## What this project is
 
-Moalgebry OS: a Debian 13 (`trixie`) live image with the Deepin desktop, our own
+Gbry OS: a Debian 13 (`trixie`) live image with the Deepin desktop, our own
 branding and installer, built from this repository.
 
 Debian 13 does **not** contain the Deepin desktop. It ships the Deepin
@@ -34,7 +34,7 @@ Build (needs Docker; about 20-40 minutes, most of it downloading packages):
 
 Boot the result and photograph it (needs `qemu-system-x86`, `ovmf`, `python3-pil`):
 
-    MOALGEBRY_CI_FIRMWARE=bios python3 ci/boot-iso.py dist/*.iso frames-bios
+    GBRY_CI_FIRMWARE=bios python3 ci/boot-iso.py dist/*.iso frames-bios
 
 `frames-bios/boot-frames.txt` lists every frame with its second since power-on.
 `frames-bios/serial.log` is the guest's console. A run that reached a desktop
@@ -63,9 +63,15 @@ disposable machines:
    `moalgebry-os-legacy`. They are a separate project, kept as an archive.
 5. **Do not add build outputs to git**: no ISOs, no `build/`, no `dist/`, no
    downloaded packages. `.gitignore` covers them; keep it that way.
-6. **A green job is not proof.** A frame with a desktop in it, or a serial log
+6. **Watch the archives.** The GXDE archive carries 183 package names Debian also
+   ships, 178 of them at a different version, including `grub-common`,
+   `grub-efi-amd64`, `calamares` and `ffmpeg`. The apt pin in
+   `config/archives/gxde.pref.*` keeps Debian's versions for those and lets GXDE
+   win only for its own desktop families. If you change it, say why in the PR and
+   read the "report pinning" lines in the build log.
+7. **A green job is not proof.** A frame with a desktop in it, or a serial log
    that says so, is proof. Open the picture before saying it works.
-7. **Small, explained changes.** One reason per commit, and the commit message
+8. **Small, explained changes.** One reason per commit, and the commit message
    says what was wrong before it.
 
 ## If you are stuck

@@ -1,4 +1,4 @@
-# Moalgebry OS on Debian, with the Deepin desktop
+# Gbry OS: Debian with the Deepin desktop
 
 A Debian 13 (`trixie`) live image with the Deepin desktop environment, built here
 and proved by booting it: the CI builds the ISO, boots it in a virtual machine
@@ -27,7 +27,7 @@ is spent downloading packages. Prefer running it on GitHub Actions (the
 
 ## Boot it
 
-    MOALGEBRY_CI_FIRMWARE=bios python3 ci/boot-iso.py dist/*.iso frames-bios
+    GBRY_CI_FIRMWARE=bios python3 ci/boot-iso.py dist/*.iso frames-bios
 
 Frames land in `frames-bios/`, one every couple of seconds, each stamped with the
 second since power-on; `boot-frames.txt` is the index and `serial.log` is the

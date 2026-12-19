@@ -23,7 +23,7 @@ serial = out / "serial.log"
 serial.write_text("")
 log = (out / "qemu.log").open("wb")
 
-firmware = os.environ.get("MOALGEBRY_CI_FIRMWARE", "bios").strip().lower()
+firmware = os.environ.get("GBRY_CI_FIRMWARE", "bios").strip().lower()
 common = [
     "qemu-system-x86_64", "-machine", "q35", "-accel", "tcg,thread=multi",
     "-m", "4096", "-smp", "2", "-nodefaults",

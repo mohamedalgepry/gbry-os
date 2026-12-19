@@ -26,6 +26,36 @@ deb [trusted=true] https://repo.gxde.top/gxde-os/lizhi ./
 LIST
 cp config/archives/gxde.list.chroot config/archives/gxde.list.binary
 
+# 183 of the GXDE packages carry a name Debian also ships, and 178 of them carry a
+# different version - including grub-common and grub-efi-amd64 (deepin's fork, with
+# an epoch that outranks Debian's) and ffmpeg. Without a pin, apt would take the
+# highest version and quietly replace Debian's boot loader with deepin's. So the
+# GXDE archive is only a candidate where nothing else provides the package, and it
+# wins only for its own desktop families.
+mkdir -p config/archives
+cat > config/archives/gxde.pref.chroot <<'PREF'
+Package: *
+Pin: origin "repo.gxde.top"
+Pin-Priority: 100
+
+Package: dde-* dtk* libdtk* libdde* deepin-* gxde-* startdde startgxde
+Pin: origin "repo.gxde.top"
+Pin-Priority: 990
+PREF
+cp config/archives/gxde.pref.chroot config/archives/gxde.pref.binary
+
+mkdir -p config/hooks/live
+cat > config/hooks/live/0005-report-pinning.hook.chroot <<'HOOK'
+#!/bin/sh
+# Say out loud which archive each of these came from: a boot loader from deepin's
+# fork instead of Debian's is the kind of thing that only shows up as "it does not
+# boot", long after the build looked fine.
+for pkg in grub-common grub-efi-amd64 calamares ffmpeg dde-daemon startdde; do
+    printf '%s -> %s\n' "$pkg" "$(apt-cache policy "$pkg" 2>/dev/null | awk '/Installed:/{i=$2} /Candidate:/{c=$2} END{print i" (candidate "c")"}')"
+done
+HOOK
+chmod +x config/hooks/live/0005-report-pinning.hook.chroot
+
 mkdir -p config/package-lists
 cat > config/package-lists/moalgebry.list.chroot <<'LIST'
 live-boot
@@ -85,10 +115,10 @@ docker run --privileged --rm \
                 --mirror-binary http://deb.debian.org/debian \
                 --debian-installer none \
                 --bootappend-live "boot=live components quiet splash" \
-                --iso-application "Moalgebry OS" \
-                --iso-publisher "Moalgebry" \
-                --iso-volume "MOALGEBRY_DDE" \
-                --image-name moalgebry-dde \
+                --iso-application "Gbry OS" \
+                --iso-publisher "Gbry" \
+                --iso-volume "GBRY_OS" \
+                --image-name gbry \
                 --linux-flavours amd64
         fi
         bash /work/build.sh

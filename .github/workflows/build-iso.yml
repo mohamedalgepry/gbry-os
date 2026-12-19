@@ -21,7 +21,7 @@ jobs:
         run: bash ci/build-iso.sh dist build
       - name: Boot it under BIOS and photograph it
         env:
-          MOALGEBRY_CI_FIRMWARE: bios
+          GBRY_CI_FIRMWARE: bios
         run: |
           iso=$(ls dist/*.iso | head -1)
           echo "booting $iso"
@@ -29,7 +29,7 @@ jobs:
       - name: Boot it under UEFI and photograph it
         if: always()
         env:
-          MOALGEBRY_CI_FIRMWARE: uefi
+          GBRY_CI_FIRMWARE: uefi
         run: |
           iso=$(ls dist/*.iso | head -1)
           python3 ci/boot-iso.py "$iso" frames-uefi
