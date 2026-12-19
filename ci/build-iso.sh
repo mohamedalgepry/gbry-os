@@ -83,6 +83,27 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-cer
 HOOK
 chmod +x config/hooks/live/0001-ca-certificates.hook.bootstrap
 
+cat > config/hooks/live/0002-gxde-key.hook.bootstrap <<'HOOK'
+#!/bin/sh
+# The key that signs the GXDE archive has to be inside the chroot before the
+# chroot's first apt update, and config/includes.chroot is copied later than that,
+# so it is installed here instead. The key comes from Ubuntu's keyserver, not from
+# the archive it signs, and the fingerprint must be the expected one or the build
+# stops: an image that trusts any archive is not something to hand out.
+set -e
+GXDE_KEY_FPR=BCC6D7F07130C0FA32669066FD6EEA1F20CD4B27
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg
+curl -fsSL --retry 3 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${GXDE_KEY_FPR}" -o /tmp/gxde.asc
+gpg --dearmor < /tmp/gxde.asc > /etc/apt/trusted.gpg.d/gxde.gpg
+got=$(gpg --with-colons --show-keys /tmp/gxde.asc | awk -F: '/^fpr:/{print $10; exit}')
+if [ "$got" != "$GXDE_KEY_FPR" ]; then
+    echo "GXDE signing key fingerprint is $got, expected $GXDE_KEY_FPR: refusing to build" >&2
+    exit 1
+fi
+echo "gxde signing key installed: $got"
+HOOK
+chmod +x config/hooks/live/0002-gxde-key.hook.bootstrap
+
 cat > config/hooks/live/0005-report-pinning.hook.chroot <<'HOOK'
 #!/bin/sh
 # Say out loud which archive each of these came from: a boot loader from deepin's
@@ -159,7 +180,7 @@ docker run --privileged --rm \
                 --iso-volume "GBRY_OS" \
                 --image-name gbry \
                 --linux-flavours amd64 \
-                --apt-options "--yes -o Acquire::https::Verify-Peer=false -o Acquire::https::Verify-Host=false"
+                --apt-options "--yes -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Acquire::https::Verify-Peer=false -o Acquire::https::Verify-Host=false"
         fi
         bash /work/build.sh
         # live-build names the file after --image-name, so it is found rather than
