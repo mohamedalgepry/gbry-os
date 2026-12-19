@@ -288,18 +288,18 @@ cat > config/hooks/live/0300-diag.hook.chroot <<'HOOK'
 set -e
 cat > /usr/local/bin/gbry-diag <<'DIAG'
 #!/bin/sh
-say() { printf 'GBRY-DIAG %s\n' "$*" > /dev/console 2>/dev/null || true; }
+say() { printf 'GBRY-DIAG %s\n' "$*" >> /dev/ttyS0 2>/dev/null || true; }
 say "start"
 say "xsessions: $(ls /usr/share/xsessions 2>/dev/null | tr '\n' ' ')"
 say "autologin: $(tr '\n' '|' < /etc/lightdm/lightdm.conf.d/50-autologin.conf 2>/dev/null)"
 say "autologin groups: $(getent group autologin 2>/dev/null)"
 say "user groups: $(id user 2>/dev/null)"
 say "failed units:"
-systemctl --failed --no-pager 2>&1 | sed 's/^/GBRY-DIAG   /' > /dev/console 2>/dev/null || true
+systemctl --failed --no-pager 2>&1 | sed 's/^/GBRY-DIAG   /' >> /dev/ttyS0 2>/dev/null || true
 say "lightdm:"
-journalctl -b -u lightdm --no-pager -n 80 2>&1 | sed 's/^/GBRY-DIAG   /' > /dev/console 2>/dev/null || true
+journalctl -b -u lightdm --no-pager -n 80 2>&1 | sed 's/^/GBRY-DIAG   /' >> /dev/ttyS0 2>/dev/null || true
 say "session:"
-journalctl -b -u 'startdde*' -u 'gxde*' -u 'dde*' --no-pager -n 80 2>&1 | sed 's/^/GBRY-DIAG   /' > /dev/console 2>/dev/null || true
+journalctl -b -u 'startdde*' -u 'gxde*' -u 'dde*' --no-pager -n 80 2>&1 | sed 's/^/GBRY-DIAG   /' >> /dev/ttyS0 2>/dev/null || true
 say "end"
 DIAG
 chmod +x /usr/local/bin/gbry-diag
@@ -307,10 +307,10 @@ chmod +x /usr/local/bin/gbry-diag
 cat > /etc/systemd/system/gbry-diag.service <<'UNIT'
 [Unit]
 Description=Report boot, lightdm and session state on the serial console
-After=graphical.target lightdm.service
+After=multi-user.target
 [Service]
 Type=oneshot
-ExecStartPre=/bin/sleep 90
+ExecStartPre=/bin/sleep 75
 ExecStart=/usr/local/bin/gbry-diag
 [Install]
 WantedBy=multi-user.target
@@ -318,6 +318,22 @@ UNIT
 ln -sf /etc/systemd/system/gbry-diag.service /etc/systemd/system/multi-user.target.wants/gbry-diag.service
 HOOK
 chmod +x config/hooks/live/0300-diag.hook.chroot
+
+cat > config/hooks/live/0400-initramfs-modules.hook.chroot <<'HOOK'
+#!/bin/sh
+# The BIOS boot fails with "Unable to find a medium containing a live file system":
+# the initramfs was built with only the modules the build machine needed, so the CD
+# drive on a legacy machine has no driver and there is no medium to find. Build the
+# initramfs with the full set of storage and filesystem modules instead.
+set -e
+if [ -f /etc/initramfs-tools/initramfs.conf ]; then
+    sed -i 's/^MODULES=.*/MODULES=most/' /etc/initramfs-tools/initramfs.conf
+    grep '^MODULES=' /etc/initramfs-tools/initramfs.conf
+fi
+update-initramfs -u -k all
+echo "initramfs rebuilt with MODULES=most"
+HOOK
+chmod +x config/hooks/live/0400-initramfs-modules.hook.chroot
 
 lb build
 INNER
