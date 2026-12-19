@@ -12,9 +12,11 @@ not repeated here.
 2. **`REVIEW.md`** — how work here is audited and the report format.
 3. **`branding/README.md`** — the owner's mark, the lockup, the app icon, the
    backgrounds, and what is still missing.
-4. **`skills/`** — one file per area (live-build, apt pinning, Calamares, DDE
-   theming, CI testing, Arabic). Read the one for the area you are about to touch
-   before you touch it.
+4. **`skills/`** — one directory per area, each with a `SKILL.md` whose frontmatter
+   says when it applies (boot, distribution building, apt repositories, packaging,
+   Calamares, DDE theming, VM testing, Arabic, shell). Read the one for the area you
+   are about to touch before you touch it; `skills/SOURCES.md` lists the external
+   skills we borrow from.
 
 ## 2. Who the owner is and what he wants
 
