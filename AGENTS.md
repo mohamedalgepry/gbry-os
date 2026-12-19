@@ -68,7 +68,15 @@ Two things this project is **not**:
 This section is updated whenever a step finishes. Read it first, trust it last:
 verify with `git log` and with the newest CI run before building on it.
 
-- **No ISO exists yet.** Nothing has been released or handed out.
+- **The ISO builds.** `gbry-amd64.hybrid.iso`, 3,077,963,776 bytes, from commit
+  `8023e21`. The archive key was installed and the archive verified against it
+  during that build ("gxde archive verified against its key"). The pin held:
+  `grub-common` and `ffmpeg` are Debian's, not Deepin's forks.
+- **Nothing has booted to a desktop yet.** Both firmware runs reached the live
+  image's own boot menu and stayed there for the whole 20 minute window, because
+  nothing pressed Enter: the harness only took pictures. Fixed by making the
+  harness send Enter through QMP (`ci/boot-iso.py`). The next run says whether the
+  desktop comes up.
 - **Proven:** in CI, inside the build chroot, `gxde-desktop 2026.10.04` and its
   dependency set (`gxde-desktop-panel`, `gxde-launcher`, `gxde-control-center`,
   `startgxde`, `deepin-daemon`, `gxde-session-ui`, `lightdm`) unpack and configure
@@ -81,10 +89,18 @@ verify with `git log` and with the newest CI run before building on it.
   generates, so `dpkg` stopped at an interactive conffile prompt and the install
   aborted. Fixed by making apt run dpkg non-interactively (`--force-confdef`,
   `--force-confold`), which keeps this repository's verified source file.
-- **Second known failure being worked:** the signing key has to exist before the
-  chroot's first `apt update`, but `config/includes.chroot` is copied after that.
-  The key is therefore installed by a bootstrap hook
-  (`config/hooks/live/0002-gxde-key.hook.bootstrap`).
+- **Stage order, measured from the build log** (do not guess this again):
+  `lb chroot_archives` writes `/etc/apt/sources.list.d/gxde.list` and runs
+  `apt update` immediately, and that happens before `chroot_hooks` run and before
+  `config/includes.chroot` is copied in. A bootstrap hook does not run at all in
+  this live-build version. So nothing from `config/` except `config/archives/` can
+  be in place for that first update.
+- **How the key is handled now:** the sources file is `[trusted=true]` for the
+  build only, and a chroot hook (`0003-gxde-verify.hook.chroot`) installs the key
+  from Ubuntu's keyserver, checks the fingerprint, rewrites the sources file to
+  `signed-by=/etc/apt/trusted.gpg.d/gxde.gpg`, and re-runs `apt update`. If the
+  archive does not verify, that hook fails the build. The image therefore carries
+  the key and does not trust the archive blindly.
 - **Caveat to keep in mind:** the GXDE archive's TLS certificate does not verify
   from inside the build chroot, so the build switches off transport verification
   for that one host (`Acquire::https::repo.gxde.top::Verify-Peer false`). Package
@@ -156,9 +172,10 @@ Read a run's log and artifacts:
   be spelled out again or apt stops at `Do you want to continue? [Y/n]`.
 - `dpkg` conffile prompts also stop a build. Pass `--force-confdef` and
   `--force-confold` through apt.
-- live-build copies `config/includes.bootstrap` and `config/includes.chroot` at
-  different moments, and neither is early enough for something the first
-  `apt update` needs. Use a bootstrap hook for that.
+- `config/includes.chroot`, `config/includes.bootstrap` and hooks are all copied
+  too late for anything the first chroot `apt update` needs. Only
+  `config/archives/` is in place then. Anything else has to be done by a chroot
+  hook after the package install.
 - `lb config --image-name` decides the ISO's file name. Find the ISO with `ls`
   instead of hard-coding a name.
 - A missing signing key does not fail loudly: apt falls back to the unsigned

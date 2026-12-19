@@ -81,7 +81,19 @@ limit = int(os.environ.get("BOOT_WAIT_SECONDS", "1200"))
 frames = []
 desktop_streak = 0
 index = 0
+presses = 0
+last_press = None
 while time.monotonic() - start < limit:
+    elapsed = time.monotonic() - start
+    # The live image stops at its own boot menu and waits for a key. Nothing here
+    # is a human, so the menu is answered: Enter, once it has had time to appear,
+    # and again a few times in case the menu is slow to draw or a first press
+    # lands while the firmware is still working.
+    if elapsed >= 15 and presses < 12 and (last_press is None or elapsed - last_press >= 8):
+        sender({"execute": "send-key", "arguments": {"keys": [{"type": "qcode", "data": "ret"}]}})
+        presses += 1
+        last_press = elapsed
+        print(f"pressed Enter at {elapsed:.1f}s")
     index += 1
     path = out / f"boot-{index:03d}.png"
     reply = sender({"execute": "screendump",

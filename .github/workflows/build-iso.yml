@@ -3,7 +3,9 @@ name: Build and boot the image
 # keep the frames. A picture of a desktop that came from this build is the only
 # thing that counts as the image working.
 on:
-  push: {branches: [main]}
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
   workflow_dispatch: {}
 permissions: {contents: read}
 jobs:
