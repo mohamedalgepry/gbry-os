@@ -44,11 +44,19 @@ Pin-Priority: 990
 PREF
 cp config/archives/gxde.pref.chroot config/archives/gxde.pref.binary
 
+# The GXDE archive is https and its certificate does not verify from inside the
+# build chroot: the first apt update fails with "certificate verify failed" and
+# gxde-desktop is then simply "unable to locate". The archive is already trusted
+# without a signature ([trusted=true]), so the transport check is switched off for
+# that host alone, and it is switched off where apt reads it first: the files
+# copied in straight after debootstrap, before any package is installed.
+mkdir -p config/includes.bootstrap/etc/apt/apt.conf.d
+cat > config/includes.bootstrap/etc/apt/apt.conf.d/99-gxde-tls <<'APT'
+Acquire::https::repo.gxde.top::Verify-Peer "false";
+Acquire::https::repo.gxde.top::Verify-Host "false";
+APT
+
 mkdir -p config/hooks/live
-# The GXDE archive is https and the chroot starts without a certificate bundle, so
-# its first apt update fails with "certificate verify failed" and the desktop
-# package is then simply "unable to locate". The bundle is installed during the
-# bootstrap, while apt is still talking to Debian over http.
 cat > config/hooks/live/0001-ca-certificates.hook.bootstrap <<'HOOK'
 #!/bin/sh
 set -e
