@@ -167,17 +167,31 @@ cat > config/hooks/live/0100-autologin.hook.chroot <<'HOOK'
 #!/bin/sh
 set -e
 mkdir -p /etc/lightdm/lightdm.conf.d
-cat > /etc/lightdm/lightdm.conf.d/50-autologin.conf <<'CONF'
+
+# The session name is read from the sessions the image actually installed, not
+# guessed: a wrong name makes lightdm quietly fall back to the greeter, which is
+# exactly what happened on the first boot that reached a login screen.
+session=$(ls /usr/share/xsessions/*.desktop 2>/dev/null | xargs -r -n1 basename | sed 's/\.desktop$//' | grep -iE 'gxde|dde|deepin' | head -1)
+if [ -z "$session" ]; then
+    session=$(ls /usr/share/xsessions/*.desktop 2>/dev/null | xargs -r -n1 basename | sed 's/\.desktop$//' | head -1)
+fi
+echo "autologin session: ${session:-none}"
+ls /usr/share/xsessions/ 2>/dev/null || true
+
+# Debian's lightdm only autologs a user who is in the autologin group, and the
+# live user has no password: both are needed for an unattended login.
+groupadd -f autologin
+if id user >/dev/null 2>&1; then
+    usermod -aG autologin user || true
+    passwd -d user || true
+fi
+
+cat > /etc/lightdm/lightdm.conf.d/50-autologin.conf <<CONF
 [Seat:*]
 autologin-user=user
 autologin-user-timeout=0
-autologin-session=gxde
+autologin-session=${session}
 CONF
-# The live user has no password set by default in some live-build versions; an
-# autologin that cannot complete is a black screen with a cursor.
-if id user >/dev/null 2>&1; then
-    passwd -d user || true
-fi
 HOOK
 chmod +x config/hooks/live/0100-autologin.hook.chroot
 
