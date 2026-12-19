@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 240" width="640" height="240">
-  <!-- The wordmark is the word "Gbry" set in Noto Sans Bold, beside the emblem,
-       never inside it and never instead of it. The PNG exports next to this file
-       are the authoritative rendering; this SVG depends on the font. -->
-  <text x="0" y="180" font-family="Noto Sans, DejaVu Sans, sans-serif" font-weight="700"
-        font-size="220" fill="#f2f7f8" letter-spacing="0">Gbry</text>
-</svg>
