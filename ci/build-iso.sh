@@ -21,8 +21,26 @@ cd /work/image
 # (deepin-terminal, deepin-image-viewer, dde-calendar, the icon themes) but not
 # dde-daemon, startdde, dde-dock, dde-launcher, dde-desktop or dde-control-center.
 # The GXDE archive carries those for Debian 13.
+# The archive signs its index, and apt needs the key that made the signature:
+# without it apt refuses the index and every package in it is "unable to locate".
+# Marking the archive trusted=true silences that check instead of answering it, and
+# an image that trusts any archive is not something to hand out. So the key is
+# fetched from Ubuntu's keyserver - not from repo.gxde.top, so a compromised archive
+# cannot hand over its own replacement key - and its fingerprint is checked against
+# the one the archive's own signature names before it is used.
+GXDE_KEY_FPR=BCC6D7F07130C0FA32669066FD6EEA1F20CD4B27
+mkdir -p config/includes.chroot/etc/apt/trusted.gpg.d
+curl -fsSL --retry 3 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${GXDE_KEY_FPR}" -o /tmp/gxde.asc
+gpg --dearmor < /tmp/gxde.asc > config/includes.chroot/etc/apt/trusted.gpg.d/gxde.gpg
+got=$(gpg --with-colons --show-keys /tmp/gxde.asc | awk -F: '/^fpr:/{print $10; exit}')
+if [ "$got" != "$GXDE_KEY_FPR" ]; then
+    echo "GXDE signing key fingerprint is $got, expected $GXDE_KEY_FPR: refusing to build" >&2
+    exit 1
+fi
+printf 'GXDE signing key %s imported from keyserver.ubuntu.com\n' "$got"
+
 cat > config/archives/gxde.list.chroot <<'LIST'
-deb [trusted=true] https://repo.gxde.top/gxde-os/lizhi ./
+deb [signed-by=/etc/apt/trusted.gpg.d/gxde.gpg] https://repo.gxde.top/gxde-os/lizhi ./
 LIST
 cp config/archives/gxde.list.chroot config/archives/gxde.list.binary
 
@@ -73,6 +91,7 @@ cat > config/hooks/live/0005-report-pinning.hook.chroot <<'HOOK'
 for pkg in grub-common grub-efi-amd64 calamares ffmpeg dde-daemon startdde; do
     printf '%s -> %s\n' "$pkg" "$(apt-cache policy "$pkg" 2>/dev/null | awk '/Installed:/{i=$2} /Candidate:/{c=$2} END{print i" (candidate "c")"}')"
 done
+printf 'gxde key in image -> %s\n' "$(gpg --show-keys --with-fingerprint /etc/apt/trusted.gpg.d/gxde.gpg 2>/dev/null | awk '/^ +[A-F0-9]/{gsub(/ /,"");print;exit}')"
 HOOK
 chmod +x config/hooks/live/0005-report-pinning.hook.chroot
 
@@ -124,7 +143,7 @@ docker run --privileged --rm \
     bash -c '
         set -e
         apt-get update -qq
-        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq live-build ca-certificates
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq live-build ca-certificates curl gnupg
         mkdir -p /work/image
         cd /work/image
         if [ ! -d config ]; then

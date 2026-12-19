@@ -16,6 +16,13 @@ not the desktop itself (no `dde-daemon`, `startdde`, `dde-dock`, `dde-launcher`,
 come from the GXDE archive for Debian 13, `https://repo.gxde.top/gxde-os/lizhi`,
 which is a third-party repository and a continuation of the Deepin desktop.
 
+The archive's signing key (fingerprint `BCC6 D7F0 7130 C0FA 3266 9066 FD6E EA1F 20CD
+4B27`, uid `gfdgd_xi <3025613752@qq.com>`) is built into the image from Ubuntu's
+keyserver, and the build refuses to run if the fingerprint does not match. The key
+is not published by GXDE itself - their own instructions add the archive with
+`trusted=true` and no key - so it is cross-checked against the email that signs
+GXDE's git commits.
+
 ## Build
 
     bash ci/build-iso.sh dist build

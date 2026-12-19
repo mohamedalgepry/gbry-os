@@ -14,7 +14,7 @@ themes) but not `dde-daemon`, `startdde`, `dde-dock`, `dde-launcher`,
 `dde-desktop` or `dde-control-center`, and there is no `dde` metapackage in trixie
 or in sid. The desktop components come from the GXDE archive for Debian 13:
 
-    deb [trusted=true] https://repo.gxde.top/gxde-os/lizhi ./
+    deb [signed-by=/etc/apt/trusted.gpg.d/gxde.gpg] https://repo.gxde.top/gxde-os/lizhi ./
 
 GXDE is a third-party repository and a continuation of the Deepin desktop, not
 the Deepin project's own build. Do not present it as upstream Deepin.
