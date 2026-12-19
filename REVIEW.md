@@ -28,7 +28,7 @@ Status words: **done** (there is evidence in a build or a frame), **partial**
 | 3 | apt pin so GXDE never replaces Debian's boot loader, ffmpeg or Calamares | **done** | Build log hook output: `grub-common -> 2.12-9+deb13u4`, `ffmpeg -> 7:7.1.6-0+deb13u1`, `calamares -> (none) (candidate 3.3.14-1)` |
 | 4 | GXDE archive verified by its signing key, not blindly trusted | **done** | Build log: `gxde signing key installed: BCC6D7F07130C0FA32669066FD6EEA1F20CD4B27` and `gxde archive verified against its key` |
 | 5 | An ISO that boots to a working desktop | **partial** | UEFI reaches the GXDE login greeter (`boot-117.png`, run `50538456843`). **BIOS drops to a busybox initramfs shell** (`boot-479.png`, same run). Autologin into the desktop is being fixed |
-| 6 | Autologin, so the live image shows the desktop without a password | **partial** | First attempt used a guessed session name and lightdm fell back to the greeter. Fixed in the build hook by reading `/usr/share/xsessions/*.desktop` and adding the user to the `autologin` group. Not yet proven by a frame |
+| 6 | Autologin, so the live image shows the desktop without a password | **partial** | The first attempt guessed the session name and lightdm fell back to the greeter. The build hook now reads the name from `/usr/share/xsessions/*.desktop` (the archive's `startgxde` ships `deepin.desktop`, so the name is `deepin`, not `gxde`). Not yet proven by a frame |
 | 7 | A picture of every screen from the running system | **not started** (mechanism built) | `config/hooks/live/0200-tour.hook.chroot` writes `/usr/local/bin/gbry-tour`; `ci/boot-iso.py` names frames from the guest's `GBRY-TOUR` serial announcements. No tour frames exist yet |
 | 8 | Calamares installer with Gbry branding | **not started** | No Calamares package, no config, no branding module in the image |
 | 9 | Welcome window on first login | **not started** | No application, no autostart entry |
@@ -232,9 +232,11 @@ These cost real build cycles. Do not rediscover them.
    success. Look at the frames.
 7. **The live image stops at its own boot menu** and waits for a key. The harness
    presses Enter through QMP; without that, every boot test photographs a menu.
-8. **lightdm autologin needs two things on Debian**: the user in the `autologin`
-   group, and a session name that exists in `/usr/share/xsessions/`. A guessed
-   session name silently falls back to the greeter.
+8. **lightdm autologin needs a session name that exists** in
+   `/usr/share/xsessions/`. A guessed name silently falls back to the greeter, and
+   the archive's session file is `deepin.desktop`, so the name is `deepin`. The
+   `autologin` group is an Ubuntu requirement, not a Debian one: Debian's
+   `/etc/pam.d/lightdm-autologin` has no group condition.
 9. **`--image-name` decides the ISO filename.** Find the ISO with `ls`, never
    hard-code a name.
 10. **A "success" step can be a skipped step.** Check `conclusion`, not `status`:
