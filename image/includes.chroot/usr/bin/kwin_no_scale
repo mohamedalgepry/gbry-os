@@ -1,0 +1,41 @@
+#!/bin/sh
+# The compositor starter, as shipped by gxde-wm-shim, plus one fallback.
+#
+# The shipped script asks the personalization daemon for the window corner radius
+# and hands the answer to dtk, which is what makes dtk windows (the file manager,
+# the control center) draw rounded corners. When that daemon does not answer, the
+# radius reaches dtk empty and every window is square, even though the decoration
+# theme says 8 or 12 pixels. In this image the daemon does not answer on the session
+# bus, so the value is read from the decoration theme the theme ships with instead:
+# the same number, from the file the daemon would have read.
+
+if [ -n "$HOME" ]; then
+    cp -n /etc/xdg/kglobalshortcutsrc "$HOME/.config/kglobalshortcutsrc"
+fi
+
+EXECUTE_PATH=$(cd "$(dirname "$0")"; pwd)
+
+radius=$(dbus-send --print-reply=literal --session \
+    --dest=com.gxde.daemon.personalization \
+    /com/gxde/daemon/personalization \
+    com.gxde.daemon.personalization.Radius 2>/dev/null | awk '/int32/ {print $2}')
+
+if [ -z "$radius" ]; then
+    radius=$(python3 - <<'PY' 2>/dev/null
+import json
+try:
+    with open("/etc/xdg/deepin-decoration/light/decoration.json") as handle:
+        print(int(json.load(handle)["1001"]["rounded-corner-radius"].split(",")[0]))
+except Exception:
+    print(8)
+PY
+)
+fi
+
+for settings in /usr/libexec/dtk5/DGui/bin/deepin-gui-settings /usr/libexec/dtk6/DGui/bin/deepin-gui-settings; do
+    if [ -x "$settings" ]; then
+        "$settings" --set "DTK/WindowRadius" -i "$radius"
+    fi
+done
+
+deepin-kwin_x11 :appFilePath="$EXECUTE_PATH/kwin_no_scale" "$@"

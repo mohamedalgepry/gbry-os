@@ -602,6 +602,8 @@ say "arabic-session-after-${tries}0s"
 # app: either the personalization daemon is not answering on the session bus, or
 # only the dtk5 setting is written while the window belongs to a dtk6 app.
 export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+radius_error=$(dbus-send --print-reply=literal --session --dest=com.gxde.daemon.personalization /com/gxde/daemon/personalization com.gxde.daemon.personalization.Radius 2>&1 >/dev/null | tr ' \n' '__' | cut -c1-60 || true)
+say "radius-error-${radius_error:-silent}"
 radius=$(dbus-send --print-reply=literal --session --dest=com.gxde.daemon.personalization /com/gxde/daemon/personalization com.gxde.daemon.personalization.Radius 2>/dev/null | awk '/int32/ {print $2}' || true)
 say "radius-dbus-${radius:-none}"
 if [ -f /etc/xdg/deepin-decoration/light/decoration.json ]; then
