@@ -27,12 +27,17 @@ jobs:
           done
       - name: Build the ISO
         run: bash ci/build-iso.sh dist build
+      # BIOS is known to fail ("Unable to find a medium containing a live file
+      # system") and costs twenty minutes of wall clock every run while the work is
+      # on UEFI. Two minutes is enough to record the same failure; set
+      # GBRY_BIOS_WAIT_SECONDS to 1200 for a full BIOS run when BIOS is the subject.
       - name: Boot it under BIOS and photograph it
         env:
           GBRY_CI_FIRMWARE: bios
+          BOOT_WAIT_SECONDS: ${{ vars.GBRY_BIOS_WAIT_SECONDS || '120' }}
         run: |
           iso=$(ls dist/*.iso | head -1)
-          echo "booting $iso"
+          echo "booting $iso for at most $BOOT_WAIT_SECONDS s"
           python3 ci/boot-iso.py "$iso" frames-bios
       - name: Boot it under UEFI and photograph it
         if: always()
