@@ -695,7 +695,8 @@ docker run --privileged --rm \
                 qt6-base-dev qt6-svg-dev qt6-tools-dev-tools qt6-base-private-dev \
                 libdtk6core-dev libdtk2widget6-dev libdframeworkdbus-qt6-dev \
                 libgsettings-qt6-dev liblayershellqtinterface-dev libgxde-network-utils-qt6-dev \
-                libwayland-dev libxcb-image0-dev libxcb-composite0-dev
+                libwayland-dev libxcb-image0-dev libxcb-composite0-dev \
+                libxcb-ewmh-dev libxcb-damage0-dev libxcb-icccm4-dev libxtst-dev
             git clone --depth 1 --branch 6.0.24 https://github.com/GXDE-OS/gxde-dock /tmp/gxde-dock
             cd /tmp/gxde-dock
             # git am needs an identity in the container; without one it stops before
