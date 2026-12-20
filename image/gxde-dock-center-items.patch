@@ -1,22 +1,25 @@
-From 35a93929e456949ef08332b22747fdfc8bf7be1f Mon Sep 17 00:00:00 2001
+From ded16ae825ec84ec65df51555b6d6d1ec23dc236 Mon Sep 17 00:00:00 2001
 From: Gbry <gbry@localhost>
 Date: Sun, 20 Dec 2026 12:45:23 +0200
 Subject: [PATCH] Gbry: centre the launcher and app icons in a full width panel
 
 Adds one start margin to the panel's item layout, computed in
-adjustItemSize() as (panel length - launcher and app icons) / 2. The stretch
-item after the icons keeps the tray and the clock at the right edge, so the
-icon group lands in the middle of the screen: the Windows 11 arrangement, on
-top of the efficient (full width) mode the dock already has.
+adjustItemSize() as (panel length - launcher and app icons) / 2 minus the width
+of everything the layout puts before the icon group. The panel is a single left
+to right box, so a start margin shifts everything after it; without that
+subtraction the group lands right of the middle by the width of the plugins that
+precede it. The stretch item after the icons keeps the tray and the clock at the
+right edge, so the icon group lands in the middle of the screen: the Windows 11
+arrangement, on top of the efficient (full width) mode the dock already has.
 
 Off unless ~/.config/GXDE/gxde-dock/center-items exists, the same way the dock
 already handles mac-mode, so the image can enable it from /etc/skel and a user
 can turn it off by deleting the file. Nothing else is touched.
 ---
- debian/changelog          | 11 +++++++++
- frame/panel/mainpanel.cpp | 51 +++++++++++++++++++++++++++++++++++++++
+ debian/changelog          | 11 +++++++
+ frame/panel/mainpanel.cpp | 62 +++++++++++++++++++++++++++++++++++++++
  frame/panel/mainpanel.h   |  1 +
- 3 files changed, 63 insertions(+)
+ 3 files changed, 74 insertions(+)
 
 diff --git a/debian/changelog b/debian/changelog
 index 27c152c..d4e5d2e 100644
@@ -38,7 +41,7 @@ index 27c152c..d4e5d2e 100644
  
    [ shenmo ]
 diff --git a/frame/panel/mainpanel.cpp b/frame/panel/mainpanel.cpp
-index 9b7be9c..7ae6aeb 100644
+index 9b7be9c..b1ac821 100644
 --- a/frame/panel/mainpanel.cpp
 +++ b/frame/panel/mainpanel.cpp
 @@ -25,7 +25,9 @@
@@ -80,7 +83,7 @@ index 9b7be9c..7ae6aeb 100644
  }
  
  bool MainPanel::eventFilter(QObject *watched, QEvent *event)
-@@ -452,6 +469,37 @@ QSize MainPanel::resizeDockPlugins(QSize oldSize, Dock::Position dockPlace, QSiz
+@@ -452,6 +469,48 @@ QSize MainPanel::resizeDockPlugins(QSize oldSize, Dock::Position dockPlace, QSiz
      }
  }
  
@@ -95,19 +98,30 @@ index 9b7be9c..7ae6aeb 100644
 +    if (centerItemsEnabled() && m_displayMode != Dock::Fashion) {
 +        const bool horizontal = m_position == Dock::Top || m_position == Dock::Bottom;
 +
++        // The panel is one left to right box, so a start margin shifts everything
++        // that follows it: the icon group lands at (margin + the width of every item
++        // the layout puts before it). Centring therefore means measuring from the
++        // first launcher or app item, not from the start of the panel, or the group
++        // lands to the right of the middle by exactly the width of what precedes it.
 +        int group = 0;
++        int before = 0;
++        bool inGroup = false;
 +        for (const auto &item : m_itemController->itemList()) {
 +            if (!item || !item->isVisible())
 +                continue;
 +            if (m_itemController->itemIsInContainer(item))
 +                continue;
-+            if (item->itemType() != DockItem::Launcher && item->itemType() != DockItem::App)
-+                continue;
-+            group += horizontal ? item->width() : item->height();
++            const int extent = horizontal ? item->width() : item->height();
++            if (item->itemType() == DockItem::Launcher || item->itemType() == DockItem::App) {
++                inGroup = true;
++                group += extent;
++            } else if (!inGroup) {
++                before += extent;
++            }
 +        }
 +
 +        const int total = horizontal ? m_destSize.width() : m_destSize.height();
-+        const int margin = qMax(0, (total - group) / 2);
++        const int margin = qMax(0, (total - group) / 2 - before);
 +        margins = horizontal ? QMargins(margin, 0, 0, 0) : QMargins(0, margin, 0, 0);
 +    }
 +
@@ -118,7 +132,7 @@ index 9b7be9c..7ae6aeb 100644
  ///
  /// \brief MainPanel::adjustItemSize adjust all dock item size to fit panel size,
  /// for optimize cpu usage, DO NOT call this func immediately, you should use m_itemAdjustTimer
-@@ -617,6 +665,7 @@ void MainPanel::adjustItemSize()
+@@ -617,6 +676,7 @@ void MainPanel::adjustItemSize()
          if (FSTrayItem) {
              FSTrayItem->setSuggestIconSize(FSTraySuggestIconSize);
          }
@@ -126,7 +140,7 @@ index 9b7be9c..7ae6aeb 100644
          return;
      }
  
-@@ -695,6 +744,8 @@ void MainPanel::adjustItemSize()
+@@ -695,6 +755,8 @@ void MainPanel::adjustItemSize()
  
      // ensure all extra space assigned
      Q_ASSERT(extraDecrease == 0);

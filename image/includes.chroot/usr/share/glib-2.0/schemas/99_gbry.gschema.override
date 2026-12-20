@@ -22,7 +22,9 @@ display-mode='efficient'
 position='bottom'
 icon-size=36
 hide-mode='keep-showing'
-window-split=true
+# Split puts the icon group into containers, and the centring patch skips items
+# inside containers, so the Windows 11 arrangement needs the single row.
+window-split=false
 
 [com.deepin.dde.appearance]
 # Our own icon theme: it carries deepin-launcher (the Start icon) and inherits

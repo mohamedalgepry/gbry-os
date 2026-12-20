@@ -471,6 +471,15 @@ for g in sudo audio video plugdev netdev autologin; do
     usermod -aG "$g" user
 done
 install -d -o user -g user -m 755 /home/user
+# The centring flag has to be in this account's home, not only in /etc/skel: the
+# skeleton is copied at the moment the account is created, so a hook that runs
+# earlier or later can leave the live user without it, and the patched dock then
+# behaves exactly like the stock one. Write it here, with the right owner, and say
+# what it contains so the log answers the question a frame raises.
+install -d -o user -g user -m 755 /home/user/.config/GXDE/gxde-dock
+printf '1\n' > /home/user/.config/GXDE/gxde-dock/center-items
+chown user:user /home/user/.config/GXDE/gxde-dock/center-items
+ls -l /home/user/.config/GXDE/gxde-dock/center-items
 id user
 HOOK
 chmod +x config/hooks/live/0500-liveuser.hook.chroot
