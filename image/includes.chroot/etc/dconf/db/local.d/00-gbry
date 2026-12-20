@@ -1,0 +1,15 @@
+[org/gnome/desktop/interface]
+font-name='Noto Sans 10'
+document-font-name='Noto Sans 10'
+monospace-font-name='Noto Sans Mono 10'
+
+# The dock shape, pinned in the system database rather than only as a schema
+# default. The dock reads its display mode through the dock daemon, and a schema
+# default alone leaves the running panel on the shipped fashion default: a short
+# centred bar, which is not the width of the screen.
+[com/deepin/dde/dock]
+display-mode='efficient'
+position='bottom'
+icon-size=36
+hide-mode='keep-showing'
+window-split=false

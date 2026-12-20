@@ -31,8 +31,9 @@
 #include <KConfigGroup>
 #include <QtDBus/QDBusConnection>
 
+// The GXDE fork macro takes four arguments, not the five upstream grew later:
+// class name, json file, the supported expression, the enabled-by-default expression.
 KWIN_EFFECT_FACTORY_SUPPORTED_ENABLED(  ShapeCornersFactory,
-                                        ShapeCornersEffect,
                                         "shapecorners.json",
                                         return ShapeCornersEffect::supported();,
                                         return ShapeCornersEffect::enabledByDefault();)

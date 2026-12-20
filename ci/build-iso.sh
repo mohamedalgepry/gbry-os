@@ -728,23 +728,8 @@ cat > /etc/dconf/profile/user <<'PROFILE'
 user-db:user
 system-db:local
 PROFILE
-cat > /etc/dconf/db/local.d/00-gbry <<'DCONF'
-[org/gnome/desktop/interface]
-font-name='Noto Sans 10'
-document-font-name='Noto Sans 10'
-monospace-font-name='Noto Sans Mono 10'
-
-# The dock shape, pinned in the system database rather than only as a schema
-# default. The dock reads its display mode through the dock daemon, and a schema
-# default alone leaves the running panel on the shipped fashion default: a short
-# centred bar, which is exactly the "not the width of the screen" the owner sees.
-[com/deepin/dde/dock]
-display-mode='efficient'
-position='bottom'
-icon-size=36
-hide-mode='keep-showing'
-window-split=false
-DCONF
+# The dconf values themselves ship as a file in the image tree
+# (etc/dconf/db/local.d/00-gbry); this only compiles them into the database.
 if command -v dconf >/dev/null 2>&1; then
     dconf update || true
 fi
