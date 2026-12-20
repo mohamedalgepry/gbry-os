@@ -214,7 +214,10 @@ cat > /usr/local/bin/gbry-tour <<'TOUR'
 #!/bin/sh
 # Walk through the desktop and announce each screen. Nothing here is allowed to
 # stop the desktop from starting: every step is best effort.
-say() { printf 'GBRY-TOUR %s %s\n' "$(cut -d. -f1 /proc/uptime)" "$1" > /dev/console 2>/dev/null || true; }
+# Announce on the serial console, which is where the harness reads its labels. A
+# write to /dev/console does not reach ttyS0 in this image, so the announcements
+# were being lost and every English frame went unnamed.
+say() { printf 'GBRY-TOUR %s %s\n' "$(cut -d. -f1 /proc/uptime)" "$1" >> /dev/ttyS0 2>/dev/null || printf 'GBRY-TOUR %s %s\n' "$(cut -d. -f1 /proc/uptime)" "$1" >> /dev/console 2>/dev/null || true; }
 pause() { sleep "${1:-12}"; }
 export DISPLAY=:0
 # The X server belongs to the session user; without its authority file every
