@@ -217,7 +217,10 @@ cat > /usr/local/bin/gbry-tour <<'TOUR'
 # Announce on the serial console, which is where the harness reads its labels. A
 # write to /dev/console does not reach ttyS0 in this image, so the announcements
 # were being lost and every English frame went unnamed.
-say() { printf 'GBRY-TOUR %s %s\n' "$(cut -d. -f1 /proc/uptime)" "$1" >> /dev/ttyS0 2>/dev/null || printf 'GBRY-TOUR %s %s\n' "$(cut -d. -f1 /proc/uptime)" "$1" >> /dev/console 2>/dev/null || true; }
+# The label becomes a file name in the artifact, so it is reduced to letters,
+# digits, underscore, dot and dash: a quote or a space in a diagnostic turns the
+# whole upload into a failed run.
+say() { label=$(printf '%s' "$1" | tr -c 'A-Za-z0-9_.-' '_' | cut -c1-80); printf 'GBRY-TOUR %s %s\n' "$(cut -d. -f1 /proc/uptime)" "$label" >> /dev/ttyS0 2>/dev/null || printf 'GBRY-TOUR %s %s\n' "$(cut -d. -f1 /proc/uptime)" "$label" >> /dev/console 2>/dev/null || true; }
 pause() { sleep "${1:-12}"; }
 export DISPLAY=:0
 # The X server belongs to the session user; without its authority file every
@@ -274,7 +277,9 @@ pause 6
 # patch that is not there at all.
 say "dock-version-$(dpkg-query -W -f='${Version}' gxde-dock 2>/dev/null || echo none)"
 say "dock-mode-$(gsettings get com.deepin.dde.dock display-mode 2>/dev/null | tr -d "' \n" || echo none)"
-if dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:top.gxde.daemon.dock 2>/dev/null | grep -q 'boolean true'; then
+dock_mode=$(su user -c 'XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus gsettings get com.deepin.dde.dock display-mode' 2>/dev/null | tr -d "' \n" || true)
+say "dock-mode-${dock_mode:-none}"
+if su user -c 'XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:top.gxde.daemon.dock' 2>/dev/null | grep -q 'boolean true'; then
     say dock-daemon-present
 else
     say dock-daemon-absent
@@ -306,14 +311,15 @@ for app in gxde-control-center dde-control-center gxde-file-manager dde-file-man
         say "missing-$app"
         continue
     fi
+    before=$(xdotool search --onlyvisible --name . 2>/dev/null | sort)
     "$app" >/dev/null 2>&1 &
     shown=no
     tries=0
     while [ "$tries" -lt 12 ]; do
         pause 5
         tries=$((tries + 1))
-        pid=$(pgrep -f "bin/$app" 2>/dev/null | head -1)
-        if [ -n "$pid" ] && xdotool search --onlyvisible --pid "$pid" >/dev/null 2>&1; then
+        after=$(xdotool search --onlyvisible --name . 2>/dev/null | sort)
+        if [ "$after" != "$before" ]; then
             shown=yes
             break
         fi
@@ -583,7 +589,7 @@ set -e
 cat > /usr/local/bin/gbry-arabic <<'ARABIC'
 #!/bin/sh
 # TEST ONLY. Switch the live system to Arabic and photograph it. Not part of Gbry.
-say() { printf 'GBRY-TOUR %s %s\n' "$(cut -d. -f1 /proc/uptime)" "$1" >> /dev/ttyS0 2>/dev/null || true; }
+say() { label=$(printf '%s' "$1" | tr -c 'A-Za-z0-9_.-' '_' | cut -c1-80); printf 'GBRY-TOUR %s %s\n' "$(cut -d. -f1 /proc/uptime)" "$label" >> /dev/ttyS0 2>/dev/null || true; }
 pause() { sleep "${1:-10}"; }
 find_xauth() { ls /run/user/1000/xauth_* /home/user/.Xauthority 2>/dev/null | head -1; }
 
@@ -613,11 +619,12 @@ say "arabic-session-after-${tries}0s"
 # ships 8px already, so square corners in a frame mean the value never reached the
 # app: either the personalization daemon is not answering on the session bus, or
 # only the dtk5 setting is written while the window belongs to a dtk6 app.
-export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
-radius_error=$(dbus-send --print-reply=literal --session --dest=com.gxde.daemon.personalization /com/gxde/daemon/personalization com.gxde.daemon.personalization.Radius 2>&1 >/dev/null | tr ' \n' '__' | cut -c1-60 || true)
-say "radius-error-${radius_error:-silent}"
-radius=$(dbus-send --print-reply=literal --session --dest=com.gxde.daemon.personalization /com/gxde/daemon/personalization com.gxde.daemon.personalization.Radius 2>/dev/null | awk '/int32/ {print $2}' || true)
+radius_out=$(su user -c 'XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus dbus-send --print-reply --session --dest=com.gxde.daemon.personalization /com/gxde/daemon/personalization com.gxde.daemon.personalization.Radius' 2>&1 || true)
+radius=$(printf '%s' "$radius_out" | awk '/int32/ {print $2}')
 say "radius-dbus-${radius:-none}"
+if [ -z "$radius" ]; then
+    say "radius-why-$(printf '%s' "$radius_out" | head -2 | tr ' \n' '__' | cut -c1-70)"
+fi
 if [ -f /etc/xdg/deepin-decoration/light/decoration.json ]; then
     say "decoration-json-present"
 else
@@ -645,17 +652,19 @@ for app in gxde-file-manager gxde-control-center gxde-terminal; do
     else
         su user -c "DISPLAY=:0 LANG=ar_EG.UTF-8 LANGUAGE=ar $app" >/dev/null 2>&1 &
     fi
+    before=$(su user -c 'DISPLAY=:0 xdotool search --onlyvisible --name . 2>/dev/null' | sort)
     shown=no
     tries=0
     while [ "$tries" -lt 12 ]; do
         pause 5
         tries=$((tries + 1))
-        pid=$(pgrep -u user -f "bin/$app" 2>/dev/null | head -1)
-        if [ -n "$pid" ] && su user -c "DISPLAY=:0 xdotool search --onlyvisible --pid $pid >/dev/null 2>&1"; then
+        after=$(su user -c 'DISPLAY=:0 xdotool search --onlyvisible --name . 2>/dev/null' | sort)
+        if [ "$after" != "$before" ]; then
             shown=yes
             break
         fi
     done
+    pid=$(pgrep -u user -f "bin/$app" 2>/dev/null | head -1)
     if [ "$shown" = yes ]; then
         pause 4
         say "arabic-$app"
