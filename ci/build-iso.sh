@@ -631,13 +631,31 @@ echo "defaults written: /etc/default/locale, /etc/dconf/db/local.d/00-gbry, /etc
 HOOK
 chmod +x config/hooks/live/0820-defaults.hook.chroot
 
+cat > config/hooks/live/0900-install-dock.hook.chroot <<'HOOK'
+#!/bin/sh
+# The patched dock, built from tag 6.0.24 plus the centring commit. It carries a
+# higher version than the archive's, so apt keeps it; install it here, after the
+# GXDE packages are in place.
+set -e
+if [ -f /tmp/gxde-dock.deb ]; then
+    dpkg -i /tmp/gxde-dock.deb
+    rm -f /tmp/gxde-dock.deb
+    dpkg-query -W -f='installed dock: ${Package} ${Version}\n' gxde-dock
+else
+    echo "no patched dock deb was built: the image keeps the archive's gxde-dock" >&2
+fi
+HOOK
+chmod +x config/hooks/live/0900-install-dock.hook.chroot
+
 lb build
 INNER
 chmod +x "$work/build.sh"
 
+repo=$(cd "$(dirname "$0")/.." && pwd)
 docker run --privileged --rm \
     -v "$work":/work \
     -v "$out":/out \
+    -v "$repo/image":/work/interface:ro \
     -w /work \
     debian:trixie \
     bash -c '
@@ -646,6 +664,9 @@ docker run --privileged --rm \
         DEBIAN_FRONTEND=noninteractive apt-get install -y -qq live-build ca-certificates curl gnupg
         mkdir -p /work/image
         cd /work/image
+        # Our interface tree: the schema override, the icon theme with our Start
+        # mark, and the flag file that turns the dock centring on.
+        cp -a /work/interface/. /work/image/ 2>/dev/null || true
         if [ ! -d config ]; then
             lb config --distribution trixie \
                 --archive-areas "main contrib non-free non-free-firmware" \
@@ -660,6 +681,29 @@ docker run --privileged --rm \
                 --image-name gbry \
                 --linux-flavours amd64 \
                 --apt-options "--yes -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Acquire::https::Verify-Peer=false -o Acquire::https::Verify-Host=false"
+        fi
+        # Build the patched dock (6.0.24-gbry1) before the image needs it. The patch
+        # is one commit on tag 6.0.24; the GXDE archive supplies the DTK and Qt dev
+        # packages, so the container needs that archive and its key too.
+        if [ ! -f /work/image/config/includes.chroot/tmp/gxde-dock.deb ]; then
+            GXDE_KEY_FPR=BCC6D7F07130C0FA32669066FD6EEA1F20CD4B27
+            curl -fsSL --retry 3 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${GXDE_KEY_FPR}" -o /tmp/gxde.asc
+            gpg --dearmor < /tmp/gxde.asc > /etc/apt/trusted.gpg.d/gxde.gpg
+            echo "deb [signed-by=/etc/apt/trusted.gpg.d/gxde.gpg] https://repo.gxde.top/gxde-os/lizhi ./" > /etc/apt/sources.list.d/gxde.list
+            apt-get update -qq -o Acquire::https::Verify-Peer=false -o Acquire::https::Verify-Host=false
+            apt-get install -y -qq git debhelper pkg-config cmake \
+                qt6-base-dev qt6-svg-dev qt6-tools-dev-tools qt6-base-private-dev \
+                libdtk6core-dev libdtk2widget6-dev libdframeworkdbus-qt6-dev \
+                libgsettings-qt6-dev liblayershellqtinterface-dev libgxde-network-utils-qt6-dev \
+                libwayland-dev libxcb-image0-dev libxcb-composite0-dev
+            git clone --depth 1 --branch 6.0.24 https://github.com/GXDE-OS/gxde-dock /tmp/gxde-dock
+            cd /tmp/gxde-dock
+            git am --3way /work/interface/gxde-dock-center-items.patch
+            dpkg-buildpackage -us -uc -b
+            mkdir -p /work/image/config/includes.chroot/tmp
+            cp /tmp/gxde-dock_*_amd64.deb /work/image/config/includes.chroot/tmp/gxde-dock.deb
+            cd /work/image
+            ls -l config/includes.chroot/tmp/gxde-dock.deb
         fi
         bash /work/build.sh
         # live-build names the file after --image-name, so it is found rather than

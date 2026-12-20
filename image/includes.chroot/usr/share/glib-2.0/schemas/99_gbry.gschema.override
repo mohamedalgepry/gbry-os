@@ -1,0 +1,34 @@
+# Gbry interface defaults, written at build time.
+#
+# Nothing here runs at first login: glib-compile-schemas folds this file into the
+# schema database during the image build (0300-gbry-interface.hook.chroot), and a
+# fresh user has no dconf value for these keys, so these are the defaults the
+# session reads.
+#
+# This file sorts after 90_deepin-default-gsettings.gschema.override, which is why
+# it wins for the keys it names. The keys it does not name keep GXDE's values.
+
+[com.deepin.dde.dock]
+# The three shapes the dock can draw today:
+#   fashion   short bar, only as wide as its items, centred on the screen
+#   efficient full screen width, Start at the left, tray at the right
+#   classic   same geometry as efficient, kept for the old look
+#
+# Windows 11 is efficient (full width) plus the centring patch in gxde-dock
+# 6.0.24-gbry1, plus the flag file /etc/skel/.config/GXDE/gxde-dock/center-items
+# that this tree ships. Both are in the image, so this is the shape a fresh
+# session gets.
+display-mode='efficient'
+position='bottom'
+icon-size=36
+hide-mode='keep-showing'
+window-split=true
+
+[com.deepin.dde.appearance]
+# Our own icon theme: it carries deepin-launcher (the Start icon) and inherits
+# the desktop's theme for everything else.
+icon-theme='Gbry'
+opacity=0.4
+
+[com.deepin.wrap.gnome.desktop.interface]
+icon-theme='Gbry'

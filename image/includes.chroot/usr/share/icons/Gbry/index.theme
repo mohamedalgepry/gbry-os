@@ -1,0 +1,14 @@
+[Icon Theme]
+Name=Gbry
+Comment=Gbry's own icons on top of the desktop's icon theme. Everything this theme does not carry is inherited, so it starts as one file: the Start icon.
+Inherits=deepin,hicolor
+Example=deepin-launcher
+
+Directories=apps/scalable
+
+[apps/scalable]
+Context=Applications
+Size=64
+MinSize=16
+MaxSize=512
+Type=Scalable

@@ -1,0 +1,29 @@
+#!/bin/sh
+# Gbry interface defaults, compiled into the image at build time.
+#
+# This hook does not set any value: the values are already in
+# /usr/share/glib-2.0/schemas/99_gbry.gschema.override, which live-build copies in
+# from config/includes.chroot. All this does is fold that file into the schema
+# database and print what the session will actually read, so the build log carries
+# the evidence.
+set -e
+
+echo "gbry-interface: compiling schemas"
+glib-compile-schemas /usr/share/glib-2.0/schemas
+
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f -t /usr/share/icons/Gbry || true
+fi
+
+echo "gbry-interface: dock display-mode = $(gsettings get com.deepin.dde.dock display-mode 2>/dev/null || echo unreadable)"
+echo "gbry-interface: dock position     = $(gsettings get com.deepin.dde.dock position 2>/dev/null || echo unreadable)"
+echo "gbry-interface: dock icon-size    = $(gsettings get com.deepin.dde.dock icon-size 2>/dev/null || echo unreadable)"
+echo "gbry-interface: dock hide-mode    = $(gsettings get com.deepin.dde.dock hide-mode 2>/dev/null || echo unreadable)"
+echo "gbry-interface: appearance icon-theme = $(gsettings get com.deepin.dde.appearance icon-theme 2>/dev/null || echo unreadable)"
+
+if [ -f /usr/share/icons/Gbry/apps/scalable/deepin-launcher.svg ]; then
+    echo "gbry-interface: Start icon present at /usr/share/icons/Gbry/apps/scalable/deepin-launcher.svg"
+else
+    echo "gbry-interface: Start icon MISSING" >&2
+    exit 1
+fi
