@@ -1,4 +1,4 @@
-From 22ae0f32856bd3d2062bdcb8478703930a70a8ef Mon Sep 17 00:00:00 2001
+From a9c4ef5e687040f40ab0cd21b30435ac46d2e5ea Mon Sep 17 00:00:00 2001
 From: Gbry <gbry@localhost>
 Date: Sun, 20 Dec 2026 12:45:23 +0200
 Subject: [PATCH] Gbry: centre the launcher and app icons in a full width panel
@@ -38,7 +38,7 @@ index 27c152c..d4e5d2e 100644
  
    [ shenmo ]
 diff --git a/frame/panel/mainpanel.cpp b/frame/panel/mainpanel.cpp
-index 9b7be9c..8740f1a 100644
+index 9b7be9c..4566964 100644
 --- a/frame/panel/mainpanel.cpp
 +++ b/frame/panel/mainpanel.cpp
 @@ -25,7 +25,9 @@
@@ -176,7 +176,7 @@ index 9b7be9c..8740f1a 100644
 +
 +    bool same = true;
 +    for (int i = 0; i < wanted.size() && same; ++i) {
-+        if (current.at(i) != wanted.at(i))
++        if (current.at(i) != static_cast<QWidget *>(wanted.at(i)))
 +            same = false;
 +    }
 +    if (same)
