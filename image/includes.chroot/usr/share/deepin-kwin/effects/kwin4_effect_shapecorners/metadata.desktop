@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Gbry rounded corners
+Comment=Rounds the corners of every window
+Type=Service
+X-KDE-ServiceTypes=KWin/Effect
+X-KDE-PluginInfo-Name=kwin4_effect_shapecorners
+X-KDE-PluginInfo-Version=1.0
+X-KDE-PluginInfo-Category=Appearance
+X-KDE-PluginInfo-License=GPL
+X-KDE-PluginInfo-EnabledByDefault=true

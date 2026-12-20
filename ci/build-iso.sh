@@ -861,7 +861,7 @@ docker run --privileged --rm \
         # Build the patched dock (6.0.24-gbry1) before the image needs it. The patch
         # is one commit on tag 6.0.24; the GXDE archive supplies the DTK and Qt dev
         # packages, so the container needs that archive and its key too.
-        if [ ! -f /work/image/config/includes.chroot/tmp/gxde-dock.deb ]; then
+        if [ ! -f /work/image/config/includes.chroot/opt/gbry/gxde-dock.deb ]; then
             GXDE_KEY_FPR=BCC6D7F07130C0FA32669066FD6EEA1F20CD4B27
             curl -fsSL --retry 3 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${GXDE_KEY_FPR}" -o /tmp/gxde.asc
             gpg --dearmor < /tmp/gxde.asc > /etc/apt/trusted.gpg.d/gxde.gpg
@@ -888,6 +888,26 @@ docker run --privileged --rm \
             cp /tmp/gxde-dock_*_amd64.deb /work/image/config/includes.chroot/opt/gbry/gxde-dock.deb
             cd /work/image
             ls -l config/includes.chroot/opt/gbry/gxde-dock.deb
+        fi
+        # The rounded corners effect: the upstream ShapeCorners source with the GXDE
+        # fork header names, built against the fork dev package, then dropped into the
+        # image where the compositor looks for effect plugins.
+        if [ ! -f /work/image/config/includes.chroot/usr/lib/x86_64-linux-gnu/qt5/plugins/deepin-kwin/effects/kwin4_effect_shapecorners.so ]; then
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+                qtbase5-dev qtbase5-dev-tools libkf5config-dev libkf5configwidgets-dev \
+                libkf5coreaddons-dev libkf5i18n-dev libkf5windowsystem-dev \
+                extra-cmake-modules gxde-kwin-dev libkf5windowsystem-dev
+            mkdir -p /tmp/shapecorners
+            cp -a /work/interface/effects/shapecorners/. /tmp/shapecorners/
+            cd /tmp/shapecorners
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+            cmake --build build -j"$(nproc)"
+            ls -l build/kwin4_effect_shapecorners.so
+            mkdir -p /work/image/config/includes.chroot/usr/lib/x86_64-linux-gnu/qt5/plugins/deepin-kwin/effects
+            cp build/kwin4_effect_shapecorners.so \
+               /work/image/config/includes.chroot/usr/lib/x86_64-linux-gnu/qt5/plugins/deepin-kwin/effects/
+            cd /work/image
+            ls -l config/includes.chroot/usr/lib/x86_64-linux-gnu/qt5/plugins/deepin-kwin/effects/kwin4_effect_shapecorners.so
         fi
         bash /work/build.sh
         # live-build names the file after --image-name, so it is found rather than
