@@ -637,12 +637,12 @@ cat > config/hooks/live/0900-install-dock.hook.chroot <<'HOOK'
 # higher version than the archive's, so apt keeps it; install it here, after the
 # GXDE packages are in place.
 set -e
-if [ -f /tmp/gxde-dock.deb ]; then
-    dpkg -i /tmp/gxde-dock.deb
-    rm -f /tmp/gxde-dock.deb
+if [ -f /opt/gbry/gxde-dock.deb ]; then
+    dpkg -i /opt/gbry/gxde-dock.deb
+    rm -f /opt/gbry/gxde-dock.deb
     dpkg-query -W -f='installed dock: ${Package} ${Version}\n' gxde-dock
 else
-    echo "no patched dock deb was built: the image keeps the archive's gxde-dock" >&2
+    echo "no patched dock deb at /opt/gbry/gxde-dock.deb: the image keeps the archive gxde-dock" >&2
 fi
 HOOK
 chmod +x config/hooks/live/0900-install-dock.hook.chroot
@@ -706,10 +706,12 @@ docker run --privileged --rm \
             git am --3way /work/interface/gxde-dock-center-items.patch || git apply -p1 /work/interface/gxde-dock-center-items.patch
             git log --oneline -1
             dpkg-buildpackage -us -uc -b
-            mkdir -p /work/image/config/includes.chroot/tmp
-            cp /tmp/gxde-dock_*_amd64.deb /work/image/config/includes.chroot/tmp/gxde-dock.deb
+            # Not /tmp: live-build cleanup hooks empty /tmp before the live
+            # hooks run, which is why the first install attempt found nothing.
+            mkdir -p /work/image/config/includes.chroot/opt/gbry
+            cp /tmp/gxde-dock_*_amd64.deb /work/image/config/includes.chroot/opt/gbry/gxde-dock.deb
             cd /work/image
-            ls -l config/includes.chroot/tmp/gxde-dock.deb
+            ls -l config/includes.chroot/opt/gbry/gxde-dock.deb
         fi
         bash /work/build.sh
         # live-build names the file after --image-name, so it is found rather than
