@@ -514,8 +514,11 @@ chmod +x config/hooks/live/0800-locale.hook.chroot
 
 cat > config/hooks/live/0810-arabic-pass.hook.chroot <<'HOOK'
 #!/bin/sh
-# After the English pass, switch the live system to Arabic and photograph it, so the
-# claim "Arabic works" is a picture of an Arabic desktop and not a locale listing.
+# TEST ONLY, NOT PART OF THE DISTRIBUTION. This switches the running live system to
+# Arabic so the boot harness can photograph an Arabic desktop. Everything the image
+# itself ships (locales, fonts, defaults) is written at build time by 0800-locale and
+# 0820-defaults; nothing here runs on a real Gbry system, and it exists so the claim
+# "Arabic works" is a picture rather than a locale listing.
 set -e
 cat > /usr/local/bin/gbry-arabic <<'ARABIC'
 #!/bin/sh
@@ -563,6 +566,52 @@ UNIT
 ln -sf /etc/systemd/system/gbry-arabic.service /etc/systemd/system/graphical.target.wants/gbry-arabic.service
 HOOK
 chmod +x config/hooks/live/0810-arabic-pass.hook.chroot
+
+cat > config/hooks/live/0820-defaults.hook.chroot <<'HOOK'
+#!/bin/sh
+# Everything a fresh session needs is written into the image here, at build time:
+# no script sets defaults at boot and no first-login wizard is trusted to.
+set -e
+# dconf system defaults: a profile that includes our database, and the database.
+mkdir -p /etc/dconf/profile /etc/dconf/db/local.d
+cat > /etc/dconf/profile/user <<'PROFILE'
+user-db:user
+system-db:local
+PROFILE
+cat > /etc/dconf/db/local.d/00-gbry <<'DCONF'
+[org/gnome/desktop/interface]
+font-name='Noto Sans 10'
+document-font-name='Noto Sans 10'
+monospace-font-name='Noto Sans Mono 10'
+DCONF
+if command -v dconf >/dev/null 2>&1; then
+    dconf update || true
+fi
+# Fontconfig: prefer Noto, and make sure Arabic resolves to a font that has it.
+mkdir -p /etc/fonts/conf.d
+cat > /etc/fonts/conf.d/60-gbry-latin.conf <<'FONTS'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <alias><family>sans-serif</family><prefer><family>Noto Sans</family></prefer></alias>
+  <alias><family>serif</family><prefer><family>Noto Serif</family></prefer></alias>
+  <alias><family>monospace</family><prefer><family>Noto Sans Mono</family></prefer></alias>
+</fontconfig>
+FONTS
+cat > /etc/fonts/conf.d/61-gbry-arabic.conf <<'FONTS'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <alias><family>sans-serif</family><prefer><family>Noto Naskh Arabic</family></prefer></alias>
+  <match target="pattern">
+    <test name="lang"><string>ar</string></test>
+    <edit name="family" mode="prepend" binding="strong"><string>Noto Naskh Arabic</string></edit>
+  </match>
+</fontconfig>
+FONTS
+echo "defaults written: /etc/default/locale, /etc/dconf/db/local.d/00-gbry, /etc/fonts/conf.d/6*-gbry-*"
+HOOK
+chmod +x config/hooks/live/0820-defaults.hook.chroot
 
 lb build
 INNER
