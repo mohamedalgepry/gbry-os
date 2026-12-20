@@ -1,6 +1,12 @@
 name: Verify the interface defaults and the corners effect
 on:
   workflow_dispatch:
+  push:
+    branches: [diag/boot-console]
+    paths:
+      - 'ci/verify.sh'
+      - 'image/**'
+      - '.github/workflows/verify.yml'
 jobs:
   verify:
     runs-on: ubuntu-latest
