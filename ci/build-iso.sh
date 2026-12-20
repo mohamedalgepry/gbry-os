@@ -251,6 +251,11 @@ if command -v xdotool >/dev/null 2>&1; then
         say "reminder-gone"
     fi
 fi
+# GXDE's own welcome window sits in the middle of a fresh desktop.
+pkill -f 'gxde-welcome' 2>/dev/null || true
+pkill -f 'dde-welcome' 2>/dev/null || true
+pkill -f 'deepin-welcome' 2>/dev/null || true
+sleep 3
 pause 8
 say desktop
 pause 12
@@ -457,6 +462,18 @@ done
 ls -l /etc/gxdm.conf /etc/gxdm/ /etc/sddm.conf.d/ || true
 HOOK
 chmod +x config/hooks/live/0600-gxdm.hook.chroot
+
+cat > config/hooks/live/0700-serial-writable.hook.chroot <<'HOOK'
+#!/bin/sh
+# The tour runs as the session user and announces each screen on the serial
+# console; /dev/ttyS0 is root:tty 0620, so those announcements were refused
+# silently and the pictures arrived unnamed. Make the serial console writable.
+set -e
+mkdir -p /etc/udev/rules.d
+printf 'KERNEL=="ttyS0", MODE="0666"\n' > /etc/udev/rules.d/99-gbry-serial.rules
+chmod 666 /dev/ttyS0 2>/dev/null || true
+HOOK
+chmod +x config/hooks/live/0700-serial-writable.hook.chroot
 
 lb build
 INNER
