@@ -907,7 +907,7 @@ docker run --privileged --rm \
                 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
                     qtbase5-dev qtbase5-dev-tools libkf5config-dev libkf5configwidgets-dev \
                     libkf5coreaddons-dev libkf5i18n-dev libkf5windowsystem-dev \
-                    extra-cmake-modules gxde-kwin-dev
+                    extra-cmake-modules gxde-kwin-dev libkf5service-dev
                 rm -rf /tmp/shapecorners
                 mkdir -p /tmp/shapecorners
                 cp -a /work/interface/effects/shapecorners/. /tmp/shapecorners/
@@ -924,6 +924,9 @@ docker run --privileged --rm \
                 echo "shapecorners-build-failed: the image keeps square corners"
             fi
         fi
+        # Back to the live-build directory: the dock block sets it, and skipping that
+        # block left the build script writing config/archives from the wrong place.
+        cd /work/image
         bash /work/build.sh
         # live-build names the file after --image-name, so it is found rather than
         # assumed: a hard-coded name silently wrote nothing and the job failed at
