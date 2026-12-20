@@ -212,6 +212,17 @@ cat > /usr/local/bin/gbry-tour <<'TOUR'
 say() { printf 'GBRY-TOUR %s %s\n' "$(cut -d. -f1 /proc/uptime)" "$1" > /dev/console 2>/dev/null || true; }
 pause() { sleep "${1:-12}"; }
 export DISPLAY=:0
+# The X server belongs to the session user; without its authority file every
+# xdotool call fails silently and the desktop is never touched.
+if [ -z "${XAUTHORITY:-}" ]; then
+    for candidate in "$HOME/.Xauthority" /home/user/.Xauthority /run/user/1000/xauth_*; do
+        if [ -r "$candidate" ]; then
+            XAUTHORITY="$candidate"
+            export XAUTHORITY
+            break
+        fi
+    done
+fi
 
 # A live session can come up locked; unlock it before anything is photographed.
 loginctl unlock-sessions 2>/dev/null || true
@@ -221,10 +232,24 @@ pause 10
 # virtual machine, asking to choose an effect mode. Answer it, or every picture is a
 # picture of that dialog.
 if command -v xdotool >/dev/null 2>&1; then
+    # Say whether we can talk to the X server at all, so the log answers the
+    # question the pictures raise.
+    if xdotool getdisplaygeometry >/dev/null 2>&1; then
+        say "x-ok"
+    else
+        say "x-unreachable"
+    fi
+    xdotool search --name 'Friendly Reminder' windowkill 2>/dev/null || true
     xdotool mousemove 640 502 click 1 2>/dev/null || true
-    pause 3
+    pause 4
     xdotool key Escape 2>/dev/null || true
     xdotool mousemove 640 502 click 1 2>/dev/null || true
+    pause 4
+    if xdotool search --name 'Friendly Reminder' >/dev/null 2>&1; then
+        say "reminder-still-open"
+    else
+        say "reminder-gone"
+    fi
 fi
 pause 8
 say desktop
@@ -296,10 +321,10 @@ Wants=display-manager.service
 [Service]
 Type=oneshot
 Environment=DISPLAY=:0
-Environment=XAUTHORITY=/home/user/.Xauthority
 ExecStartPre=/bin/sleep 45
 ExecStart=/usr/local/bin/gbry-tour
-User=root
+User=user
+Group=user
 [Install]
 WantedBy=graphical.target
 UNIT
