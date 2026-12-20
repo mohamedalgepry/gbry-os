@@ -263,7 +263,23 @@ pkill -f 'deepin-welcome' 2>/dev/null || true
 sleep 3
 pause 8
 say desktop
+pause 6
+
+# Say which dock is installed and whether the centring flag is in the live home.
+# The deb installs its version string, and the patch is off unless that flag exists,
+# so these two lines are the difference between a patch that does nothing and a
+# patch that is not there at all.
+say "dock-version-$(dpkg-query -W -f='${Version}' gxde-dock 2>/dev/null || echo none)"
+if [ -f /home/user/.config/GXDE/gxde-dock/center-items ]; then
+    say dock-flag-present
+else
+    say dock-flag-absent
+fi
+# Restart the panel so the picture is of a dock that started with the flag in place.
+pkill -f gxde-dock 2>/dev/null || true
 pause 12
+say dock-restarted
+pause 6
 
 if command -v xdotool >/dev/null 2>&1; then
     xdotool key super || true
