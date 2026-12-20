@@ -13,14 +13,19 @@ set(CMAKE_AUTOMOC ON)
 
 find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets DBus)
 
+set(LINK_LIBS "")
 foreach(lib KF5ConfigCore KF5ConfigGui KF5CoreAddons KF5I18n KF5WindowSystem kwineffects deepin-kwineffects gxde-kwineffects)
     find_library(LIB_${lib} NAMES ${lib})
     if (LIB_${lib})
         message(STATUS "found ${lib}: ${LIB_${lib}}")
+        list(APPEND LINK_LIBS ${LIB_${lib}})
     endif ()
 endforeach ()
 
-if (NOT LIB_kwineffects AND NOT LIB_deepin-kwineffects AND NOT LIB_gxde-kwineffects)
+# Only the names the fork actually ships are linked: naming the missing ones turns
+# them into NOTFOUND variables, which cmake refuses to link.
+list(FIND LINK_LIBS "${LIB_deepin-kwineffects}" HAVE_EFFECTS)
+if (HAVE_EFFECTS EQUAL -1 AND NOT LIB_kwineffects AND NOT LIB_gxde-kwineffects)
     message(FATAL_ERROR "no kwin effects library found")
 endif ()
 
@@ -29,5 +34,4 @@ set_target_properties(kwin4_effect_shapecorners PROPERTIES PREFIX "")
 target_include_directories(kwin4_effect_shapecorners PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kwin4_effect_shapecorners
     Qt5::Core Qt5::Gui Qt5::Widgets Qt5::DBus
-    ${LIB_KF5ConfigCore} ${LIB_KF5ConfigGui} ${LIB_KF5CoreAddons} ${LIB_KF5I18n} ${LIB_KF5WindowSystem}
-    ${LIB_kwineffects} ${LIB_deepin-kwineffects} ${LIB_gxde-kwineffects})
+    ${LINK_LIBS})
