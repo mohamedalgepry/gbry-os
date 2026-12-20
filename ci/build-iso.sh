@@ -523,8 +523,10 @@ cat > config/hooks/live/0810-arabic-pass.hook.chroot <<'HOOK'
 set -e
 cat > /usr/local/bin/gbry-arabic <<'ARABIC'
 #!/bin/sh
+# TEST ONLY. Switch the live system to Arabic and photograph it. Not part of Gbry.
 say() { printf 'GBRY-TOUR %s %s\n' "$(cut -d. -f1 /proc/uptime)" "$1" >> /dev/ttyS0 2>/dev/null || true; }
 pause() { sleep "${1:-10}"; }
+find_xauth() { ls /run/user/1000/xauth_* /home/user/.Xauthority 2>/dev/null | head -1; }
 
 cat > /etc/default/locale <<'LOCALE'
 LANG=ar_EG.UTF-8
@@ -532,19 +534,34 @@ LANGUAGE=ar
 LOCALE
 say arabic-restart
 systemctl restart gxdm 2>/dev/null || true
-pause 60
-say arabic-desktop
-pause 15
 
-xauth=$(ls /run/user/1000/xauth_* /home/user/.Xauthority 2>/dev/null | head -1)
+# Wait for the new session, up to two minutes, and say what happened either way.
+tries=0
+while [ "$tries" -lt 12 ]; do
+    pause 10
+    tries=$((tries + 1))
+    xa=$(find_xauth)
+    if [ -n "$xa" ] && DISPLAY=:0 XAUTHORITY="$xa" xdotool getdisplaygeometry >/dev/null 2>&1; then
+        break
+    fi
+done
+say "arabic-session-after-${tries}0s"
+pause 20
+say arabic-desktop
+pause 20
+
+xa=$(find_xauth)
 for app in gxde-file-manager gxde-control-center gxde-terminal; do
     if command -v "$app" >/dev/null 2>&1; then
-        su - user -c "DISPLAY=:0 XAUTHORITY=$xauth LANG=ar_EG.UTF-8 LANGUAGE=ar $app" >/dev/null 2>&1 &
+        su user -c "DISPLAY=:0 XAUTHORITY=$xa LANG=ar_EG.UTF-8 LANGUAGE=ar $app" >/dev/null 2>&1 &
         pid=$!
-        pause 12
+        pause 14
         say "arabic-$app"
         pause 10
         kill "$pid" 2>/dev/null || true
+        pause 3
+    else
+        say "missing-$app"
     fi
 done
 say done
