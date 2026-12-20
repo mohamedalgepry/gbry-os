@@ -698,7 +698,12 @@ docker run --privileged --rm \
                 libwayland-dev libxcb-image0-dev libxcb-composite0-dev
             git clone --depth 1 --branch 6.0.24 https://github.com/GXDE-OS/gxde-dock /tmp/gxde-dock
             cd /tmp/gxde-dock
-            git am --3way /work/interface/gxde-dock-center-items.patch
+            # git am needs an identity in the container; without one it stops before
+            # touching a single file, which is what the first attempt did.
+            git config user.email gbry@localhost
+            git config user.name Gbry
+            git am --3way /work/interface/gxde-dock-center-items.patch || git apply -p1 /work/interface/gxde-dock-center-items.patch
+            git log --oneline -1
             dpkg-buildpackage -us -uc -b
             mkdir -p /work/image/config/includes.chroot/tmp
             cp /tmp/gxde-dock_*_amd64.deb /work/image/config/includes.chroot/tmp/gxde-dock.deb
