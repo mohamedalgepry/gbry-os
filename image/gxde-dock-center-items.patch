@@ -1,25 +1,22 @@
-From ded16ae825ec84ec65df51555b6d6d1ec23dc236 Mon Sep 17 00:00:00 2001
+From 22ae0f32856bd3d2062bdcb8478703930a70a8ef Mon Sep 17 00:00:00 2001
 From: Gbry <gbry@localhost>
 Date: Sun, 20 Dec 2026 12:45:23 +0200
 Subject: [PATCH] Gbry: centre the launcher and app icons in a full width panel
 
 Adds one start margin to the panel's item layout, computed in
-adjustItemSize() as (panel length - launcher and app icons) / 2 minus the width
-of everything the layout puts before the icon group. The panel is a single left
-to right box, so a start margin shifts everything after it; without that
-subtraction the group lands right of the middle by the width of the plugins that
-precede it. The stretch item after the icons keeps the tray and the clock at the
-right edge, so the icon group lands in the middle of the screen: the Windows 11
-arrangement, on top of the efficient (full width) mode the dock already has.
+adjustItemSize() as (panel length - launcher and app icons) / 2. The stretch
+item after the icons keeps the tray and the clock at the right edge, so the
+icon group lands in the middle of the screen: the Windows 11 arrangement, on
+top of the efficient (full width) mode the dock already has.
 
 Off unless ~/.config/GXDE/gxde-dock/center-items exists, the same way the dock
 already handles mac-mode, so the image can enable it from /etc/skel and a user
 can turn it off by deleting the file. Nothing else is touched.
 ---
- debian/changelog          | 11 +++++++
- frame/panel/mainpanel.cpp | 62 +++++++++++++++++++++++++++++++++++++++
- frame/panel/mainpanel.h   |  1 +
- 3 files changed, 74 insertions(+)
+ debian/changelog          |  11 ++++
+ frame/panel/mainpanel.cpp | 125 ++++++++++++++++++++++++++++++++++++++
+ frame/panel/mainpanel.h   |   2 +
+ 3 files changed, 138 insertions(+)
 
 diff --git a/debian/changelog b/debian/changelog
 index 27c152c..d4e5d2e 100644
@@ -41,7 +38,7 @@ index 27c152c..d4e5d2e 100644
  
    [ shenmo ]
 diff --git a/frame/panel/mainpanel.cpp b/frame/panel/mainpanel.cpp
-index 9b7be9c..b1ac821 100644
+index 9b7be9c..8740f1a 100644
 --- a/frame/panel/mainpanel.cpp
 +++ b/frame/panel/mainpanel.cpp
 @@ -25,7 +25,9 @@
@@ -83,7 +80,7 @@ index 9b7be9c..b1ac821 100644
  }
  
  bool MainPanel::eventFilter(QObject *watched, QEvent *event)
-@@ -452,6 +469,48 @@ QSize MainPanel::resizeDockPlugins(QSize oldSize, Dock::Position dockPlace, QSiz
+@@ -452,6 +469,111 @@ QSize MainPanel::resizeDockPlugins(QSize oldSize, Dock::Position dockPlace, QSiz
      }
  }
  
@@ -127,12 +124,75 @@ index 9b7be9c..b1ac821 100644
 +
 +    if (m_itemLayout->contentsMargins() != margins)
 +        m_itemLayout->setContentsMargins(margins);
++
++    reorderItemsForWindows11();
++}
++
++// Gbry: Windows 11 reads [launcher][apps] in the middle of the bar with the clock
++// and the tray at the far edge. The controller's order is the opposite way round
++// ([tray plugins][apps][launcher]), so the layout is rebuilt into the order the bar
++// should read. It runs from the same place the centring margin is computed, and only
++// when the order it wants differs from the one on screen, so it never fights the
++// controller while it is managing items.
++void MainPanel::reorderItemsForWindows11()
++{
++    if (!centerItemsEnabled() || m_displayMode == Dock::Fashion)
++        return;
++
++    QList<DockItem *> launchers;
++    QList<DockItem *> apps;
++    QList<DockItem *> rest;
++    for (const auto &item : m_itemController->itemList()) {
++        if (!item)
++            continue;
++        if (m_itemController->itemIsInContainer(item)) {
++            rest << item;
++            continue;
++        }
++        switch (item->itemType()) {
++        case DockItem::Launcher:
++            launchers << item;
++            break;
++        case DockItem::App:
++            apps << item;
++            break;
++        default:
++            rest << item;
++            break;
++        }
++    }
++
++    const QList<DockItem *> wanted = launchers + apps + rest;
++
++    // Compare against the widgets the layout holds, ignoring the spacing item it
++    // also carries, so the reorder only happens when the order really differs.
++    QList<QWidget *> current;
++    for (int i = 0; i < m_itemLayout->count(); ++i) {
++        if (QWidget *w = m_itemLayout->itemAt(i)->widget())
++            current << w;
++    }
++    if (current.size() < wanted.size())
++        return;
++
++    bool same = true;
++    for (int i = 0; i < wanted.size() && same; ++i) {
++        if (current.at(i) != wanted.at(i))
++            same = false;
++    }
++    if (same)
++        return;
++
++    for (auto *item : wanted)
++        m_itemLayout->removeWidget(item);
++    int index = 0;
++    for (auto *item : wanted)
++        m_itemLayout->insertWidget(index++, item);
 +}
 +
  ///
  /// \brief MainPanel::adjustItemSize adjust all dock item size to fit panel size,
  /// for optimize cpu usage, DO NOT call this func immediately, you should use m_itemAdjustTimer
-@@ -617,6 +676,7 @@ void MainPanel::adjustItemSize()
+@@ -617,6 +739,7 @@ void MainPanel::adjustItemSize()
          if (FSTrayItem) {
              FSTrayItem->setSuggestIconSize(FSTraySuggestIconSize);
          }
@@ -140,7 +200,7 @@ index 9b7be9c..b1ac821 100644
          return;
      }
  
-@@ -695,6 +755,8 @@ void MainPanel::adjustItemSize()
+@@ -695,6 +818,8 @@ void MainPanel::adjustItemSize()
  
      // ensure all extra space assigned
      Q_ASSERT(extraDecrease == 0);
@@ -150,14 +210,15 @@ index 9b7be9c..b1ac821 100644
  
  ///
 diff --git a/frame/panel/mainpanel.h b/frame/panel/mainpanel.h
-index add40e4..1404488 100644
+index add40e4..afc8eff 100644
 --- a/frame/panel/mainpanel.h
 +++ b/frame/panel/mainpanel.h
-@@ -97,6 +97,7 @@ private slots:
+@@ -97,6 +97,8 @@ private slots:
  
  private:
      QSize resizeDockPlugins(QSize oldSize, Dock::Position dockPlace, QSize suggestSize);
 +    void updateCenterMargin();
++    void reorderItemsForWindows11();
  
      Position m_position;
      DisplayMode m_displayMode;
