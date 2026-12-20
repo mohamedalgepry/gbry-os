@@ -627,6 +627,7 @@ if [ -z "$radius" ]; then
 fi
 if [ -f /etc/xdg/deepin-decoration/light/decoration.json ]; then
     say "decoration-json-present"
+    say "decoration-radius-$(python3 -c 'import json;print(json.load(open("/etc/xdg/deepin-decoration/light/decoration.json"))["1001"]["rounded-corner-radius"])' 2>/dev/null | tr -d ', ' || echo unreadable)"
 else
     say "decoration-json-absent"
 fi
