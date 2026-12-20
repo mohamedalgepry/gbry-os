@@ -150,6 +150,9 @@ if serial.exists():
         if not match:
             continue
         seconds, name = int(match.group(1)), match.group(2)
+        # The label becomes a file name inside the artifact, and the upload refuses
+        # a name with a quote in it. Keep it to characters a file name can hold.
+        name = re.sub(r"[^A-Za-z0-9_.-]", "_", name)[:80]
         after = [row for row in frames if row[1] >= seconds] or frames[-1:]
         row = after[0]
         tour.append((name, seconds, row[1], row[4]))
