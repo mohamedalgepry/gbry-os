@@ -294,6 +294,11 @@ say "xsessions: $(ls /usr/share/xsessions 2>/dev/null | tr '\n' ' ')"
 say "autologin: $(tr '\n' '|' < /etc/lightdm/lightdm.conf.d/50-autologin.conf 2>/dev/null)"
 say "autologin groups: $(getent group autologin 2>/dev/null)"
 say "user groups: $(id user 2>/dev/null)"
+say "passwd user: $(getent passwd user 2>/dev/null)"
+say "home: $(ls -a /home 2>/dev/null | tr '\n' ' ')"
+say "lightdm unit: $(systemctl is-active lightdm 2>/dev/null) $(systemctl is-enabled lightdm 2>/dev/null)"
+say "lightdm conf: $(ls /etc/lightdm/lightdm.conf.d/ 2>/dev/null | tr '\n' ' ')"
+say "session processes: $(ps -eo comm= | grep -cE 'startdde|dde-|gxde' 2>/dev/null)"
 say "failed units:"
 systemctl --failed --no-pager 2>&1 | sed 's/^/GBRY-DIAG   /' >> /dev/ttyS0 2>/dev/null || true
 say "lightdm:"
@@ -335,6 +340,26 @@ echo "initramfs rebuilt with MODULES=most"
 HOOK
 chmod +x config/hooks/live/0400-initramfs-modules.hook.chroot
 
+cat > config/hooks/live/0500-liveuser.hook.chroot <<'HOOK'
+#!/bin/sh
+# The live session logs itself in as `user`. live-config is supposed to create that
+# account at boot, but the diagnostics from the running image show no such user at
+# all, so lightdm has nobody to log in and shows an empty greeter. Create the
+# account in the image, so it exists before anything looks for it.
+set -e
+if ! id user >/dev/null 2>&1; then
+    useradd --create-home --shell /bin/bash --comment "Gbry Live User" user
+fi
+passwd -d user || true
+for g in sudo audio video plugdev netdev autologin; do
+    getent group "$g" >/dev/null || groupadd "$g"
+    usermod -aG "$g" user
+done
+install -d -o user -g user -m 755 /home/user
+id user
+HOOK
+chmod +x config/hooks/live/0500-liveuser.hook.chroot
+
 lb build
 INNER
 chmod +x "$work/build.sh"
@@ -357,7 +382,7 @@ docker run --privileged --rm \
                 --mirror-chroot http://deb.debian.org/debian \
                 --mirror-binary http://deb.debian.org/debian \
                 --debian-installer none \
-                --bootappend-live "boot=live components quiet splash console=ttyS0,115200" \
+                --bootappend-live "boot=live components quiet splash debug console=ttyS0,115200" \
                 --iso-application "Gbry OS" \
                 --iso-publisher "Gbry" \
                 --iso-volume "GBRY_OS" \
