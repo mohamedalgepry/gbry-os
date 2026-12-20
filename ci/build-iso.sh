@@ -213,6 +213,9 @@ say() { printf 'GBRY-TOUR %s %s\n' "$(cut -d. -f1 /proc/uptime)" "$1" > /dev/con
 pause() { sleep "${1:-12}"; }
 export DISPLAY=:0
 
+# A live session can come up locked; unlock it before anything is photographed.
+loginctl unlock-sessions 2>/dev/null || true
+pkill -f dde-lock 2>/dev/null || true
 pause 15
 say desktop
 pause 12
@@ -275,6 +278,23 @@ X-GNOME-Autostart-enabled=true
 NoDisplay=true
 DESKTOP
 
+cat > /etc/systemd/system/gbry-tour.service <<'UNIT'
+[Unit]
+Description=Walk through the Gbry desktop and announce each screen
+After=display-manager.service
+Wants=display-manager.service
+[Service]
+Type=oneshot
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/user/.Xauthority
+ExecStartPre=/bin/sleep 45
+ExecStart=/usr/local/bin/gbry-tour
+User=root
+[Install]
+WantedBy=graphical.target
+UNIT
+ln -sf /etc/systemd/system/gbry-tour.service /etc/systemd/system/graphical.target.wants/gbry-tour.service
+
 # Arabic must exist as a locale before an application can be shown in it.
 if [ -f /etc/locale.gen ]; then
     sed -i 's/^# *ar_EG.UTF-8 UTF-8/ar_EG.UTF-8 UTF-8/' /etc/locale.gen
@@ -299,6 +319,9 @@ say "home: $(ls -a /home 2>/dev/null | tr '\n' ' ')"
 say "lightdm unit: $(systemctl is-active lightdm 2>/dev/null) $(systemctl is-enabled lightdm 2>/dev/null)"
 say "lightdm conf: $(ls /etc/lightdm/lightdm.conf.d/ 2>/dev/null | tr '\n' ' ')"
 say "session processes: $(ps -eo comm= | grep -cE 'startdde|dde-|gxde' 2>/dev/null)"
+say "display-manager: $(systemctl is-active display-manager 2>/dev/null) -> $(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null)"
+say "sessions: $(loginctl list-sessions --no-legend 2>/dev/null | tr '\n' '|')"
+say "procs: $(ps -eo user,comm= | grep -E 'startdde|dde-lock|lightdm|Xorg' | tr '\n' '|' | head -c 300)"
 say "failed units:"
 systemctl --failed --no-pager 2>&1 | sed 's/^/GBRY-DIAG   /' >> /dev/ttyS0 2>/dev/null || true
 say "lightdm:"
@@ -382,7 +405,7 @@ docker run --privileged --rm \
                 --mirror-chroot http://deb.debian.org/debian \
                 --mirror-binary http://deb.debian.org/debian \
                 --debian-installer none \
-                --bootappend-live "boot=live components quiet splash debug console=ttyS0,115200" \
+                --bootappend-live "boot=live components debug loglevel=7 console=ttyS0,115200" \
                 --iso-application "Gbry OS" \
                 --iso-publisher "Gbry" \
                 --iso-volume "GBRY_OS" \
