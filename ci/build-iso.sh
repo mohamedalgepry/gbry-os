@@ -228,7 +228,7 @@ if command -v xdotool >/dev/null 2>&1; then
     xdotool key Escape || true
 fi
 
-for app in dde-control-center dde-file-manager deepin-terminal; do
+for app in gxde-control-center dde-control-center gxde-file-manager dde-file-manager deepin-terminal gxde-terminal; do
     if command -v "$app" >/dev/null 2>&1; then
         "$app" >/dev/null 2>&1 &
         pid=$!
@@ -320,6 +320,8 @@ say "lightdm unit: $(systemctl is-active lightdm 2>/dev/null) $(systemctl is-ena
 say "lightdm conf: $(ls /etc/lightdm/lightdm.conf.d/ 2>/dev/null | tr '\n' ' ')"
 say "session processes: $(ps -eo comm= | grep -cE 'startdde|dde-|gxde' 2>/dev/null)"
 say "display-manager: $(systemctl is-active display-manager 2>/dev/null) -> $(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null)"
+say "gxdm conf: $(ls /etc/gxdm 2>/dev/null | tr '\n' ' ')"
+say "gxdm autologin: $(grep -h autologin /etc/gxdm/*.conf 2>/dev/null | tr '\n' '|')"
 say "sessions: $(loginctl list-sessions --no-legend 2>/dev/null | tr '\n' '|')"
 say "procs: $(ps -eo user,comm= | grep -E 'startdde|dde-lock|lightdm|Xorg' | tr '\n' '|' | head -c 300)"
 say "failed units:"
@@ -383,6 +385,35 @@ id user
 HOOK
 chmod +x config/hooks/live/0500-liveuser.hook.chroot
 
+cat > config/hooks/live/0600-gxdm.hook.chroot <<'HOOK'
+#!/bin/sh
+# The display manager on this image is gxdm, not lightdm: `display-manager.service`
+# points at gxdm.service, and lightdm only watches the D-Bus name and gives up. So
+# the autologin settings written for lightdm were never read. gxdm is a lightdm
+# derivative and reads its own gxdm.conf, and it also autostarts a lock screen that
+# asks for a password right after login.
+set -e
+mkdir -p /etc/gxdm
+cat > /etc/gxdm/gxdm.conf <<'CONF'
+[Seat:*]
+autologin-user=user
+autologin-user-timeout=0
+autologin-session=deepin
+user-session=deepin
+greeter-session=gxdm-greeter-classic
+allow-guest=false
+CONF
+# The lock screen would sit in front of the desktop and ask for a password nobody has.
+for f in /etc/xdg/autostart/gxdm-lock-classic.desktop /etc/xdg/autostart/dde-lock.desktop; do
+    if [ -f "$f" ]; then
+        printf 'Hidden=true\nX-GNOME-Autostart-enabled=false\n' >> "$f"
+        echo "disabled autostart: $f"
+    fi
+done
+ls -l /etc/gxdm/ || true
+HOOK
+chmod +x config/hooks/live/0600-gxdm.hook.chroot
+
 lb build
 INNER
 chmod +x "$work/build.sh"
@@ -405,7 +436,7 @@ docker run --privileged --rm \
                 --mirror-chroot http://deb.debian.org/debian \
                 --mirror-binary http://deb.debian.org/debian \
                 --debian-installer none \
-                --bootappend-live "boot=live components debug loglevel=7 console=ttyS0,115200" \
+                --bootappend-live "boot=live components debug loglevel=7 rootdelay=10 console=ttyS0,115200" \
                 --iso-application "Gbry OS" \
                 --iso-publisher "Gbry" \
                 --iso-volume "GBRY_OS" \
