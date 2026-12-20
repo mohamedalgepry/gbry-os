@@ -1,0 +1,47 @@
+# The bar: what works, and the one thing left
+
+State after run 50678674523 (image build, frames in `frames-uefi/tour/`):
+
+- Full width: yes. `display-mode='efficient'` reaches the dock, and the bar spans
+  x=0..1279.
+- Bottom of the screen: yes. `gsettings get com.deepin.dde.dock position` returns
+  `bottom` and the frame shows the panel at y=745..800.
+- App icons centred: yes. The centring patch in `gxde-dock 6.0.24-gbry1` computes
+  `margin = (panel length - icon group) / 2 - width of everything before the group`.
+- Start icon: the Gbry mark, because `/etc/skel` and the icon theme now land in the
+  image (`gbry-interface: Start icon present`, `icon-theme = 'Gbry'`).
+- Removed plugins: `libtrash`, `libsys_monitor`, `libnotify`, `system-trays/libpower`,
+  `libshutdown` (hook 0910).
+
+## What is still wrong
+
+The order inside the bar is the dock's own: `[clock and tray plugins][apps][launcher]`.
+Windows 11 wants `[launcher][apps]` in the middle and the clock and tray at the far
+right. The dock does not mirror this in a right to left session either: the Arabic pass
+produced the same left to right order, so it is a fixed order, not a direction bug.
+
+## Where the order comes from
+
+`DockItemController::itemList()` holds the order, `sortPluginItems()` (in
+`frame/controller/dockitemcontroller.cpp`) sorts only the plugin part by each plugin's
+`itemSortKey()`, and `MainPanel` adds the items to one `QBoxLayout` in that order
+(`mainpanel.cpp`, the loop that calls `m_itemLayout->addWidget(item)`).
+
+## The change to make
+
+In the same place the centring margin is computed, reorder the layout once:
+
+1. Collect the items by type: `DockItem::Launcher`, then `DockItem::App`, then
+   everything else (`Plugins`, `TrayPlugin`, `Stretch`, `Container`).
+2. Remove every widget from `m_itemLayout` and re-insert them in that order, keeping
+   the stretch item after the apps so the tray stays at the far edge.
+3. Keep it behind the same `center-items` flag, so the Windows 10 shape (stock order,
+   start at the left) is still one file away.
+
+Guard it: the layout is rebuilt by `manageItem()` when plugins load, so the reorder has
+to run from `adjustItemSize()` (where `updateCenterMargin()` already runs) and only when
+the order it computes differs from the current one, or it will fight the controller.
+
+Verify with `ci/verify.sh` (it does not render), then one image build, and look at
+`frames-uefi/tour/desktop.png`: launcher first in the middle group, clock and tray at
+the right edge.
