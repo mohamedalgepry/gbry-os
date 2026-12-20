@@ -5,14 +5,22 @@ project(kwin4_effect_shapecorners CXX)
 # KWin namespace, so this is the upstream ShapeCorners effect with three include
 # names changed and nothing else. It rounds every window the compositor draws,
 # whatever toolkit the window belongs to.
+#
+# The KF5 pieces are found as plain libraries rather than through find_package(KF5),
+# which needs the ECM module path that a bare trixie container does not set up.
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_AUTOMOC ON)
 
 find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets DBus)
-find_package(KF5 REQUIRED COMPONENTS Config ConfigWidgets CoreAddons I18n WindowSystem)
 
-find_library(KWIN_EFFECTS_LIB NAMES kwineffects deepin-kwineffects gxde-kwineffects)
-if (NOT KWIN_EFFECTS_LIB)
+foreach(lib KF5ConfigCore KF5ConfigGui KF5CoreAddons KF5I18n KF5WindowSystem kwineffects deepin-kwineffects gxde-kwineffects)
+    find_library(LIB_${lib} NAMES ${lib})
+    if (LIB_${lib})
+        message(STATUS "found ${lib}: ${LIB_${lib}}")
+    endif ()
+endforeach ()
+
+if (NOT LIB_kwineffects AND NOT LIB_deepin-kwineffects AND NOT LIB_gxde-kwineffects)
     message(FATAL_ERROR "no kwin effects library found")
 endif ()
 
@@ -21,5 +29,5 @@ set_target_properties(kwin4_effect_shapecorners PROPERTIES PREFIX "")
 target_include_directories(kwin4_effect_shapecorners PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kwin4_effect_shapecorners
     Qt5::Core Qt5::Gui Qt5::Widgets Qt5::DBus
-    KF5::ConfigCore KF5::ConfigGui KF5::CoreAddons KF5::I18n KF5::WindowSystem
-    ${KWIN_EFFECTS_LIB})
+    ${LIB_KF5ConfigCore} ${LIB_KF5ConfigGui} ${LIB_KF5CoreAddons} ${LIB_KF5I18n} ${LIB_KF5WindowSystem}
+    ${LIB_kwineffects} ${LIB_deepin-kwineffects} ${LIB_gxde-kwineffects})
