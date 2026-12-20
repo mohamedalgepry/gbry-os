@@ -742,6 +742,25 @@ fi
 HOOK
 chmod +x config/hooks/live/0900-install-dock.hook.chroot
 
+cat > config/hooks/live/0910-drop-dock-plugins.hook.chroot <<'HOOK'
+#!/bin/sh
+# The bar the owner asked for has no trash bin and no CPU/MEM monitor: Windows 11
+# carries the launcher, search, the app icons and the tray, nothing else. A dock
+# plugin keeps its on/off state in the dock daemon, not in gsettings, so there is no
+# schema key to override; the deterministic build-time equivalent is to not ship the
+# two plugins at all. Runs after 0900, because the patched dock deb carries them.
+set -e
+for so in /usr/lib/gxde-dock/plugins/libtrash.so /usr/lib/gxde-dock/plugins/libsys_monitor.so; do
+    if [ -f "$so" ]; then
+        rm -f "$so"
+        echo "removed dock plugin: $so"
+    else
+        echo "dock plugin already absent: $so"
+    fi
+done
+HOOK
+chmod +x config/hooks/live/0910-drop-dock-plugins.hook.chroot
+
 lb build
 INNER
 chmod +x "$work/build.sh"
