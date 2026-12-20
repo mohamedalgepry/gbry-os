@@ -216,7 +216,17 @@ export DISPLAY=:0
 # A live session can come up locked; unlock it before anything is photographed.
 loginctl unlock-sessions 2>/dev/null || true
 pkill -f dde-lock 2>/dev/null || true
-pause 15
+pause 10
+# GXDE puts a "Friendly Reminder" dialog in front of the desktop when it detects a
+# virtual machine, asking to choose an effect mode. Answer it, or every picture is a
+# picture of that dialog.
+if command -v xdotool >/dev/null 2>&1; then
+    xdotool mousemove 640 502 click 1 2>/dev/null || true
+    pause 3
+    xdotool key Escape 2>/dev/null || true
+    xdotool mousemove 640 502 click 1 2>/dev/null || true
+fi
+pause 8
 say desktop
 pause 12
 

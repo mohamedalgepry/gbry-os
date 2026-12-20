@@ -66,15 +66,22 @@ stream = sock.makefile("rwb")
 
 
 def sender(payload):
-    stream.write(json.dumps(payload).encode() + b"\n")
-    stream.flush()
-    while True:
-        line = stream.readline()
-        if not line:
-            raise RuntimeError("QMP closed the connection")
-        message = json.loads(line)
-        if "return" in message or "error" in message:
-            return message
+    # The guest can power itself off (the tour ends with poweroff), which closes the
+    # QMP connection under us. That is a normal end of run, not a crash: report it
+    # and let the caller carry on with the frames already taken.
+    try:
+        stream.write(json.dumps(payload).encode() + b"\n")
+        stream.flush()
+        while True:
+            line = stream.readline()
+            if not line:
+                raise ConnectionError("QMP closed the connection")
+            message = json.loads(line)
+            if "return" in message or "error" in message:
+                return message
+    except (BrokenPipeError, ConnectionError, OSError) as error:
+        print(f"QMP connection closed ({error}): treating this as the end of the run")
+        return {"error": "connection closed"}
 
 
 sender({"execute": "qmp_capabilities"})
@@ -100,6 +107,9 @@ while time.monotonic() - start < limit:
     path = out / f"boot-{index:03d}.png"
     reply = sender({"execute": "screendump",
                     "arguments": {"filename": str(path), "format": "png"}})
+    if reply.get("error") == "connection closed":
+        print("the guest is gone: stopping here")
+        break
     elapsed = time.monotonic() - start
     colours = 1
     size = (0, 0)
