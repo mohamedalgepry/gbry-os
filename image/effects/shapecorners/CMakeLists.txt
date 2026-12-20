@@ -9,7 +9,9 @@ project(kwin4_effect_shapecorners CXX)
 # The KF5 pieces are found as plain libraries rather than through find_package(KF5),
 # which needs the ECM module path that a bare trixie container does not set up.
 set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_AUTOMOC ON)
+# moc runs on the header rather than through AUTOMOC: pointed at the .cpp it stopped
+# at the trailing moc include with "Parse error at FILE".
+set(CMAKE_AUTOMOC OFF)
 
 find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets DBus)
 
@@ -29,7 +31,17 @@ if (HAVE_EFFECTS EQUAL -1 AND NOT LIB_kwineffects AND NOT LIB_gxde-kwineffects)
     message(FATAL_ERROR "no kwin effects library found")
 endif ()
 
-add_library(kwin4_effect_shapecorners MODULE shapecorners.cpp)
+get_target_property(MOC_EXECUTABLE Qt5::moc IMPORTED_LOCATION)
+if (NOT MOC_EXECUTABLE)
+    find_program(MOC_EXECUTABLE moc REQUIRED)
+endif ()
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/moc_shapecorners.cpp
+    COMMAND ${MOC_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/shapecorners.h
+            -o ${CMAKE_CURRENT_BINARY_DIR}/moc_shapecorners.cpp
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/shapecorners.h)
+
+add_library(kwin4_effect_shapecorners MODULE shapecorners.cpp ${CMAKE_CURRENT_BINARY_DIR}/moc_shapecorners.cpp)
 set_target_properties(kwin4_effect_shapecorners PROPERTIES PREFIX "")
 target_include_directories(kwin4_effect_shapecorners PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kwin4_effect_shapecorners

@@ -376,4 +376,3 @@ bool ShapeCornersEffect::supported()
     return KWin::effects->isOpenGLCompositing() && KWin::GLRenderTarget::supported();
 }
 
-#include "shapecorners.moc"
