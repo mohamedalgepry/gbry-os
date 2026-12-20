@@ -43,7 +43,11 @@ add_custom_command(
 
 add_library(kwin4_effect_shapecorners MODULE shapecorners.cpp ${CMAKE_CURRENT_BINARY_DIR}/moc_shapecorners.cpp)
 set_target_properties(kwin4_effect_shapecorners PROPERTIES PREFIX "")
-target_include_directories(kwin4_effect_shapecorners PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+# The fork header includes <KPluginFactory> and friends unqualified, which needs the
+# KF5 include tree on the search path; the libraries alone do not carry it.
+file(GLOB KF5_INCLUDE_DIRS LIST_DIRECTORIES true /usr/include/KF5/*)
+target_include_directories(kwin4_effect_shapecorners PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR} /usr/include/KF5 ${KF5_INCLUDE_DIRS})
 target_link_libraries(kwin4_effect_shapecorners
     Qt5::Core Qt5::Gui Qt5::Widgets Qt5::DBus
     ${LINK_LIBS})

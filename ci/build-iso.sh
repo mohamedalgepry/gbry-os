@@ -843,14 +843,6 @@ docker run --privileged --rm \
         # Our interface tree: the schema override, the icon theme with our Start
         # mark, and the flag file that turns the dock centring on.
         cp -a /work/interface/. /work/image/ 2>/dev/null || true
-        # live-build reads its files from config/includes.chroot, not from an
-        # includes.chroot next to the config. Copying the tree alone left every
-        # default we ship - the schema override, the icon theme, the dconf database,
-        # the decoration radius, kwinrc - outside the image, which is why the dock
-        # kept the shipped fashion default and the Start icon stayed on the GXDE one.
-        mkdir -p config/includes.chroot
-        cp -a /work/interface/includes.chroot/. config/includes.chroot/ 2>/dev/null || true
-        ls -d config/includes.chroot/usr/share/icons/Gbry config/includes.chroot/usr/share/glib-2.0/schemas 2>/dev/null || true
         if [ ! -d config ]; then
             lb config --distribution trixie \
                 --archive-areas "main contrib non-free non-free-firmware" \
@@ -927,6 +919,14 @@ docker run --privileged --rm \
         # Back to the live-build directory: the dock block sets it, and skipping that
         # block left the build script writing config/archives from the wrong place.
         cd /work/image
+        # live-build reads its files from config/includes.chroot, not from an
+        # includes.chroot next to the config. Copying the tree alone left every
+        # default we ship - the schema override, the icon theme, the dconf database,
+        # the decoration radius, kwinrc - outside the image. It has to happen after
+        # lb config, which refuses to run when a config directory already exists.
+        mkdir -p config/includes.chroot
+        cp -a /work/interface/includes.chroot/. config/includes.chroot/ 2>/dev/null || true
+        ls -d config/includes.chroot/usr/share/icons/Gbry config/includes.chroot/usr/share/glib-2.0/schemas 2>/dev/null || true
         bash /work/build.sh
         # live-build names the file after --image-name, so it is found rather than
         # assumed: a hard-coded name silently wrote nothing and the job failed at
