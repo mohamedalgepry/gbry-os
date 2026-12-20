@@ -571,6 +571,22 @@ while [ "$tries" -lt 12 ]; do
     fi
 done
 say "arabic-session-after-${tries}0s"
+
+# Say what the session thinks the window corner radius is. The decoration theme
+# ships 8px already, so square corners in a frame mean the value never reached the
+# app: either the personalization daemon is not answering on the session bus, or
+# only the dtk5 setting is written while the window belongs to a dtk6 app.
+export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+radius=$(dbus-send --print-reply=literal --session --dest=com.gxde.daemon.personalization /com/gxde/daemon/personalization com.gxde.daemon.personalization.Radius 2>/dev/null | awk '/int32/ {print $2}' || true)
+say "radius-dbus-${radius:-none}"
+if [ -f /etc/xdg/deepin-decoration/light/decoration.json ]; then
+    say "decoration-json-present"
+else
+    say "decoration-json-absent"
+fi
+dtk=$(su user -c 'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus /usr/libexec/dtk5/DGui/bin/deepin-gui-settings --get DTK/WindowRadius' 2>/dev/null | tr -d ' \n' || true)
+say "radius-dtk5-${dtk:-none}"
+
 pause 20
 say arabic-desktop
 pause 20
