@@ -808,6 +808,16 @@ done
 HOOK
 chmod +x config/hooks/live/0910-drop-dock-plugins.hook.chroot
 
+# Hooks that live in the repository tree (image/hooks/live) are part of the image
+# too. They were never copied in, so the one that compiles the gschema override -
+# the file that asks for the full width dock - never ran, and every session kept the
+# shipped fashion default no matter what the override said.
+if [ -d /work/interface/hooks/live ]; then
+    cp -a /work/interface/hooks/live/. config/hooks/live/
+    chmod +x config/hooks/live/*.hook.* 2>/dev/null || true
+    echo "hooks from the tree: $(ls /work/interface/hooks/live)"
+fi
+
 lb build
 INNER
 chmod +x "$work/build.sh"
