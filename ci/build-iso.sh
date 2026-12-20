@@ -273,6 +273,12 @@ pause 6
 # so these two lines are the difference between a patch that does nothing and a
 # patch that is not there at all.
 say "dock-version-$(dpkg-query -W -f='${Version}' gxde-dock 2>/dev/null || echo none)"
+say "dock-mode-$(gsettings get com.deepin.dde.dock display-mode 2>/dev/null | tr -d "' \n" || echo none)"
+if dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:top.gxde.daemon.dock 2>/dev/null | grep -q 'boolean true'; then
+    say dock-daemon-present
+else
+    say dock-daemon-absent
+fi
 if [ -f /home/user/.config/GXDE/gxde-dock/center-items ]; then
     say dock-flag-present
 else
@@ -717,6 +723,17 @@ cat > /etc/dconf/db/local.d/00-gbry <<'DCONF'
 font-name='Noto Sans 10'
 document-font-name='Noto Sans 10'
 monospace-font-name='Noto Sans Mono 10'
+
+# The dock shape, pinned in the system database rather than only as a schema
+# default. The dock reads its display mode through the dock daemon, and a schema
+# default alone leaves the running panel on the shipped fashion default: a short
+# centred bar, which is exactly the "not the width of the screen" the owner sees.
+[com/deepin/dde/dock]
+display-mode='efficient'
+position='bottom'
+icon-size=36
+hide-mode='keep-showing'
+window-split=false
 DCONF
 if command -v dconf >/dev/null 2>&1; then
     dconf update || true
