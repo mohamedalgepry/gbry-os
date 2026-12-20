@@ -897,6 +897,11 @@ docker run --privileged --rm \
             git config user.name Gbry
             git am --3way /work/interface/gxde-dock-center-items.patch || git apply -p1 /work/interface/gxde-dock-center-items.patch
             git log --oneline -1
+            # Say whether the source really carries both parts of our patch, so a
+            # frame that looks unchanged can be told apart from a patch that never
+            # reached the build.
+            echo "dock-patch-center: $(grep -c updateCenterMargin frame/panel/mainpanel.cpp)"
+            echo "dock-patch-reorder: $(grep -c reorderItemsForWindows11 frame/panel/mainpanel.cpp)"
             dpkg-buildpackage -us -uc -b
             # Not /tmp: live-build cleanup hooks empty /tmp before the live
             # hooks run, which is why the first install attempt found nothing.
