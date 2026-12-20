@@ -160,8 +160,9 @@ xdotool
 locales
 locales-all
 fonts-noto-core
-fonts-noto-naskh-arabic
-fonts-kacst
+fonts-kacst-one
+fonts-hosny-amiri
+fonts-sil-scheherazade
 LIST
 
 # The live session logs itself in: this image exists to be looked at, and a
