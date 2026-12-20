@@ -1,0 +1,12 @@
+name: Verify the interface defaults and the corners effect
+on:
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify
+        run: bash ci/verify.sh
