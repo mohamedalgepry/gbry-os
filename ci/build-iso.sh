@@ -321,7 +321,8 @@ say "lightdm conf: $(ls /etc/lightdm/lightdm.conf.d/ 2>/dev/null | tr '\n' ' ')"
 say "session processes: $(ps -eo comm= | grep -cE 'startdde|dde-|gxde' 2>/dev/null)"
 say "display-manager: $(systemctl is-active display-manager 2>/dev/null) -> $(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null)"
 say "gxdm conf: $(ls /etc/gxdm 2>/dev/null | tr '\n' ' ')"
-say "gxdm autologin: $(grep -h autologin /etc/gxdm/*.conf 2>/dev/null | tr '\n' '|')"
+say "gxdm autologin: $(grep -hE '^(User|Session)=' /etc/gxdm.conf /etc/gxdm/gxdm.conf 2>/dev/null | tr '\n' '|')"
+say "gxdm example config: $(timeout 10 gxdm --example-config 2>/dev/null | grep -A3 -E '^\[Autologin\]' | tr '\n' '|' | head -c 200)"
 say "sessions: $(loginctl list-sessions --no-legend 2>/dev/null | tr '\n' '|')"
 say "procs: $(ps -eo user,comm= | grep -E 'startdde|dde-lock|lightdm|Xorg' | tr '\n' '|' | head -c 300)"
 say "failed units:"
@@ -388,21 +389,29 @@ chmod +x config/hooks/live/0500-liveuser.hook.chroot
 cat > config/hooks/live/0600-gxdm.hook.chroot <<'HOOK'
 #!/bin/sh
 # The display manager on this image is gxdm, not lightdm: `display-manager.service`
-# points at gxdm.service, and lightdm only watches the D-Bus name and gives up. So
-# the autologin settings written for lightdm were never read. gxdm is a lightdm
-# derivative and reads its own gxdm.conf, and it also autostarts a lock screen that
-# asks for a password right after login.
+# points at gxdm.service. And gxdm is a fork of SDDM, not of lightdm: its binary
+# carries SDDM's own classes and its autologin keys are SDDM's (`[Autologin]` with
+# `User=` and `Session=`), so the lightdm-style `autologin-user=` written earlier
+# was never read by anything. The session file it must name is `deepin`.
 set -e
-mkdir -p /etc/gxdm
-cat > /etc/gxdm/gxdm.conf <<'CONF'
-[Seat:*]
-autologin-user=user
-autologin-user-timeout=0
-autologin-session=deepin
-user-session=deepin
-greeter-session=gxdm-greeter-classic
-allow-guest=false
-CONF
+conf='[Autologin]
+User=user
+Session=deepin
+Relogin=false
+
+[Users]
+HideShells=/sbin/nologin,/bin/false
+HideUsers=nobody
+
+[General]
+Numlock=on
+'
+printf '%s' "$conf" > /etc/gxdm.conf
+mkdir -p /etc/gxdm /etc/sddm.conf.d
+printf '%s' "$conf" > /etc/gxdm/gxdm.conf
+printf '%s' "$conf" > /etc/sddm.conf
+printf '%s' "$conf" > /etc/sddm.conf.d/10-gbry-autologin.conf
+
 # The lock screen would sit in front of the desktop and ask for a password nobody has.
 for f in /etc/xdg/autostart/gxdm-lock-classic.desktop /etc/xdg/autostart/dde-lock.desktop; do
     if [ -f "$f" ]; then
@@ -410,7 +419,7 @@ for f in /etc/xdg/autostart/gxdm-lock-classic.desktop /etc/xdg/autostart/dde-loc
         echo "disabled autostart: $f"
     fi
 done
-ls -l /etc/gxdm/ || true
+ls -l /etc/gxdm.conf /etc/gxdm/ /etc/sddm.conf.d/ || true
 HOOK
 chmod +x config/hooks/live/0600-gxdm.hook.chroot
 
