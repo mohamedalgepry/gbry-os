@@ -126,7 +126,7 @@ while time.monotonic() - start < limit:
     # The desktop is not the end of the run any more: the tour walks through the
     # screens afterwards, so a run only stops early once it has had time for that,
     # and otherwise when the guest shuts itself down or the time limit is reached.
-    if desktop_streak >= 3 and elapsed >= 300:
+    if desktop_streak >= 3 and elapsed >= 900:
         print("a desktop has been on screen for three frames: stopping here")
         break
     if process.poll() is not None:

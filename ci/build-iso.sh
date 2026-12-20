@@ -158,6 +158,10 @@ network-manager
 sudo
 xdotool
 locales
+locales-all
+fonts-noto-core
+fonts-noto-naskh-arabic
+fonts-kacst
 LIST
 
 # The live session logs itself in: this image exists to be looked at, and a
@@ -365,6 +369,9 @@ say "gxdm autologin: $(grep -hE '^(User|Session)=' /etc/gxdm.conf /etc/gxdm/gxdm
 say "gxdm example config: $(timeout 10 gxdm --example-config 2>/dev/null | grep -A3 -E '^\[Autologin\]' | tr '\n' '|' | head -c 200)"
 say "sessions: $(loginctl list-sessions --no-legend 2>/dev/null | tr '\n' '|')"
 say "procs: $(ps -eo user,comm= | grep -E 'startdde|dde-lock|lightdm|Xorg' | tr '\n' '|' | head -c 300)"
+say "locales: $(locale -a 2>/dev/null | grep -cE '^(en_US|ar_EG)\.utf8$') of en_US,ar_EG; default: $(cat /etc/default/locale 2>/dev/null | tr '\n' ' ')"
+say "arabic fonts: $(fc-list :lang=ar family 2>/dev/null | wc -l) families"
+say "arabic translations: $(ls /usr/share/locale/ar/LC_MESSAGES 2>/dev/null | wc -l) files"
 say "failed units:"
 systemctl --failed --no-pager 2>&1 | sed 's/^/GBRY-DIAG   /' >> /dev/ttyS0 2>/dev/null || true
 say "lightdm:"
@@ -474,6 +481,88 @@ printf 'KERNEL=="ttyS0", MODE="0666"\n' > /etc/udev/rules.d/99-gbry-serial.rules
 chmod 666 /dev/ttyS0 2>/dev/null || true
 HOOK
 chmod +x config/hooks/live/0700-serial-writable.hook.chroot
+
+cat > config/hooks/live/0800-locale.hook.chroot <<'HOOK'
+#!/bin/sh
+# English has to be correct and Arabic has to work. That means the locales exist,
+# a font with real Arabic coverage is installed, and the default is stated instead
+# of inherited from whatever the build machine had.
+set -e
+for loc in en_US.UTF-8 ar_EG.UTF-8; do
+    if [ -f /etc/locale.gen ]; then
+        sed -i "s/^# *${loc} UTF-8/${loc} UTF-8/" /etc/locale.gen
+    fi
+done
+locale-gen || true
+cat > /etc/default/locale <<'LOCALE'
+LANG=en_US.UTF-8
+LANGUAGE=en_US:en
+LC_TIME=en_US.UTF-8
+LC_NUMERIC=en_US.UTF-8
+LC_MONETARY=en_US.UTF-8
+LC_PAPER=en_US.UTF-8
+LC_MEASUREMENT=en_US.UTF-8
+LOCALE
+echo "--- locales present:"
+locale -a | grep -E '^(en_US|ar_EG)\.utf8$' || true
+echo "--- arabic fonts:"
+fc-list :lang=ar family 2>/dev/null | sort -u | head -5 || true
+echo "--- arabic translations installed:"
+ls /usr/share/locale/ar/LC_MESSAGES 2>/dev/null | wc -l
+HOOK
+chmod +x config/hooks/live/0800-locale.hook.chroot
+
+cat > config/hooks/live/0810-arabic-pass.hook.chroot <<'HOOK'
+#!/bin/sh
+# After the English pass, switch the live system to Arabic and photograph it, so the
+# claim "Arabic works" is a picture of an Arabic desktop and not a locale listing.
+set -e
+cat > /usr/local/bin/gbry-arabic <<'ARABIC'
+#!/bin/sh
+say() { printf 'GBRY-TOUR %s %s\n' "$(cut -d. -f1 /proc/uptime)" "$1" >> /dev/ttyS0 2>/dev/null || true; }
+pause() { sleep "${1:-10}"; }
+
+cat > /etc/default/locale <<'LOCALE'
+LANG=ar_EG.UTF-8
+LANGUAGE=ar
+LOCALE
+say arabic-restart
+systemctl restart gxdm 2>/dev/null || true
+pause 60
+say arabic-desktop
+pause 15
+
+xauth=$(ls /run/user/1000/xauth_* /home/user/.Xauthority 2>/dev/null | head -1)
+for app in gxde-file-manager gxde-control-center gxde-terminal; do
+    if command -v "$app" >/dev/null 2>&1; then
+        su - user -c "DISPLAY=:0 XAUTHORITY=$xauth LANG=ar_EG.UTF-8 LANGUAGE=ar $app" >/dev/null 2>&1 &
+        pid=$!
+        pause 12
+        say "arabic-$app"
+        pause 10
+        kill "$pid" 2>/dev/null || true
+    fi
+done
+say done
+pause 5
+systemctl poweroff || true
+ARABIC
+chmod +x /usr/local/bin/gbry-arabic
+
+cat > /etc/systemd/system/gbry-arabic.service <<'UNIT'
+[Unit]
+Description=Switch the live system to Arabic and photograph it
+After=gbry-tour.service
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 20
+ExecStart=/usr/local/bin/gbry-arabic
+[Install]
+WantedBy=graphical.target
+UNIT
+ln -sf /etc/systemd/system/gbry-arabic.service /etc/systemd/system/graphical.target.wants/gbry-arabic.service
+HOOK
+chmod +x config/hooks/live/0810-arabic-pass.hook.chroot
 
 lb build
 INNER
