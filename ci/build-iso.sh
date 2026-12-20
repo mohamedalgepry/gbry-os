@@ -791,13 +791,17 @@ chmod +x config/hooks/live/0900-install-dock.hook.chroot
 
 cat > config/hooks/live/0910-drop-dock-plugins.hook.chroot <<'HOOK'
 #!/bin/sh
-# The bar the owner asked for has no trash bin and no CPU/MEM monitor: Windows 11
-# carries the launcher, search, the app icons and the tray, nothing else. A dock
+# The bar the owner asked for has no trash bin, no CPU/MEM monitor, no notification
+# bell and no power button: Windows 11 carries the launcher, search, the app icons and
+# the tray, and power lives in the start menu. A dock
 # plugin keeps its on/off state in the dock daemon, not in gsettings, so there is no
 # schema key to override; the deterministic build-time equivalent is to not ship the
 # two plugins at all. Runs after 0900, because the patched dock deb carries them.
 set -e
-for so in /usr/lib/gxde-dock/plugins/libtrash.so /usr/lib/gxde-dock/plugins/libsys_monitor.so; do
+for so in /usr/lib/gxde-dock/plugins/libtrash.so \
+          /usr/lib/gxde-dock/plugins/libsys_monitor.so \
+          /usr/lib/gxde-dock/plugins/libnotify.so \
+          /usr/lib/gxde-dock/plugins/system-trays/libpower.so; do
     if [ -f "$so" ]; then
         rm -f "$so"
         echo "removed dock plugin: $so"
