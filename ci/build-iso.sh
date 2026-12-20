@@ -262,11 +262,35 @@ if command -v xdotool >/dev/null 2>&1; then
         say "reminder-gone"
     fi
 fi
-# GXDE's own welcome window sits in the middle of a fresh desktop.
-pkill -f 'gxde-welcome' 2>/dev/null || true
-pkill -f 'dde-welcome' 2>/dev/null || true
-pkill -f 'deepin-welcome' 2>/dev/null || true
+# GXDE's own welcome window sits in the middle of a fresh desktop and covers it,
+# which is what the first frames of a run kept showing. Kill it by process name and
+# by window title, and say what was found so the log names the real process.
+welcome_procs=$(ps -eo comm= | grep -iE 'welcome|firstboot|first-boot' | sort -u | tr '\n' ' ')
+say "welcome-procs-${welcome_procs:-none}"
+for name in gxde-welcome dde-welcome deepin-welcome gxde-first-boot dde-first-boot deepin-first-boot; do
+    pkill -f "$name" 2>/dev/null || true
+done
+for w in $(xdotool search --onlyvisible --name . 2>/dev/null); do
+    title=$(xdotool getwindowname "$w" 2>/dev/null || true)
+    case "$title" in
+        *深度*|*欢迎*|*Welcome*|*welcome*|*Next*) xdotool windowkill "$w" 2>/dev/null || true ;;
+    esac
+done
 sleep 3
+# The panel takes longer to come up than the desktop does, and a frame taken before
+# it exists is a picture of the wallpaper.
+dock_tries=0
+while [ "$dock_tries" -lt 12 ]; do
+    if xdotool search --onlyvisible --name . 2>/dev/null | while read -r w; do xdotool getwindowname "$w"; done | grep -qiE 'dock|gxde-dock'; then
+        break
+    fi
+    if [ "$dock_tries" -ge 6 ] && xdotool getdisplaygeometry >/dev/null 2>&1; then
+        break
+    fi
+    sleep 5
+    dock_tries=$((dock_tries + 1))
+done
+say "dock-wait-${dock_tries}0s"
 pause 8
 say desktop
 pause 6
