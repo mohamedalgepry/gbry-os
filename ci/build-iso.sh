@@ -279,6 +279,12 @@ say "dock-version-$(dpkg-query -W -f='${Version}' gxde-dock 2>/dev/null || echo 
 say "dock-mode-$(gsettings get com.deepin.dde.dock display-mode 2>/dev/null | tr -d "' \n" || echo none)"
 dock_mode=$(su user -c 'XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus gsettings get com.deepin.dde.dock display-mode' 2>/dev/null | tr -d "' \n" || true)
 say "dock-mode-${dock_mode:-none}"
+dock_position=$(su user -c 'XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus gsettings get com.deepin.dde.dock position' 2>/dev/null | tr -d "' \n" || true)
+say "dock-position-${dock_position:-none}"
+dock_panel=$(su user -c 'XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus xdotool search --onlyvisible --class gxde-dock 2>/dev/null' | head -1)
+if [ -n "$dock_panel" ]; then
+    say "dock-panel-geometry-$(su user -c "DISPLAY=:0 xdotool getwindowgeometry $dock_panel" 2>/dev/null | tr -d ' \n' | cut -c1-60)"
+fi
 if su user -c 'XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:top.gxde.daemon.dock' 2>/dev/null | grep -q 'boolean true'; then
     say dock-daemon-present
 else
@@ -787,7 +793,8 @@ set -e
 for so in /usr/lib/gxde-dock/plugins/libtrash.so \
           /usr/lib/gxde-dock/plugins/libsys_monitor.so \
           /usr/lib/gxde-dock/plugins/libnotify.so \
-          /usr/lib/gxde-dock/plugins/system-trays/libpower.so; do
+          /usr/lib/gxde-dock/plugins/system-trays/libpower.so \
+          /usr/lib/gxde-dock/plugins/libshutdown.so; do
     if [ -f "$so" ]; then
         rm -f "$so"
         echo "removed dock plugin: $so"
