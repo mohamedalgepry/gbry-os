@@ -585,16 +585,19 @@ LOCALE
 say arabic-restart
 systemctl restart gxdm 2>/dev/null || true
 
-# Wait for the new session, up to two minutes, and say what happened either way.
+# Wait for the new session, up to three minutes, and say what happened either way.
+# The test is made as the session user with no XAUTHORITY override: X then reads that
+# user's own ~/.Xauthority, which is exactly what the applications do below. Passing
+# an empty XAUTHORITY would override that file with nothing and fail.
 tries=0
-while [ "$tries" -lt 12 ]; do
+while [ "$tries" -lt 18 ]; do
     pause 10
     tries=$((tries + 1))
-    xa=$(find_xauth)
-    if [ -n "$xa" ] && DISPLAY=:0 XAUTHORITY="$xa" xdotool getdisplaygeometry >/dev/null 2>&1; then
+    if su user -c 'DISPLAY=:0 xdotool getdisplaygeometry >/dev/null 2>&1'; then
         break
     fi
 done
+xa=$(find_xauth)
 say "arabic-session-after-${tries}0s"
 
 # Say what the session thinks the window corner radius is. The decoration theme
@@ -628,14 +631,18 @@ for app in gxde-file-manager gxde-control-center gxde-terminal; do
         say "missing-app-$app"
         continue
     fi
-    su user -c "DISPLAY=:0 XAUTHORITY=$xa LANG=ar_EG.UTF-8 LANGUAGE=ar $app" >/dev/null 2>&1 &
+    if [ -n "$xa" ]; then
+        su user -c "DISPLAY=:0 XAUTHORITY=$xa LANG=ar_EG.UTF-8 LANGUAGE=ar $app" >/dev/null 2>&1 &
+    else
+        su user -c "DISPLAY=:0 LANG=ar_EG.UTF-8 LANGUAGE=ar $app" >/dev/null 2>&1 &
+    fi
     shown=no
     tries=0
     while [ "$tries" -lt 12 ]; do
         pause 5
         tries=$((tries + 1))
         pid=$(pgrep -u user -f "bin/$app" 2>/dev/null | head -1)
-        if [ -n "$pid" ] && DISPLAY=:0 XAUTHORITY="$xa" xdotool search --onlyvisible --pid "$pid" >/dev/null 2>&1; then
+        if [ -n "$pid" ] && su user -c "DISPLAY=:0 xdotool search --onlyvisible --pid $pid >/dev/null 2>&1"; then
             shown=yes
             break
         fi
@@ -647,10 +654,10 @@ for app in gxde-file-manager gxde-control-center gxde-terminal; do
         # same window stretched to the full screen so the frame says whether the
         # column is too narrow or the text is drawn outside it.
         if [ "$app" = gxde-file-manager ]; then
-            win=$(DISPLAY=:0 XAUTHORITY="$xa" xdotool search --onlyvisible --pid "$pid" 2>/dev/null | head -1)
+            win=$(su user -c "DISPLAY=:0 xdotool search --onlyvisible --pid $pid 2>/dev/null" | head -1)
             if [ -n "$win" ]; then
-                DISPLAY=:0 XAUTHORITY="$xa" xdotool windowsize "$win" 1270 780 2>/dev/null || true
-                DISPLAY=:0 XAUTHORITY="$xa" xdotool windowmove "$win" 5 5 2>/dev/null || true
+                su user -c "DISPLAY=:0 xdotool windowsize $win 1270 780" 2>/dev/null || true
+                su user -c "DISPLAY=:0 xdotool windowmove $win 5 5" 2>/dev/null || true
                 pause 6
                 say "arabic-$app-max"
             fi
