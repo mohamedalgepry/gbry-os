@@ -273,18 +273,43 @@ if command -v xdotool >/dev/null 2>&1; then
     xdotool key Escape || true
 fi
 
+# Wait for the window itself before naming the frame: the harness turns a label into
+# the first frame at or after that second, so a label said while the app is still
+# starting is a picture of the wallpaper.
 for app in gxde-control-center dde-control-center gxde-file-manager dde-file-manager deepin-terminal gxde-terminal; do
-    if command -v "$app" >/dev/null 2>&1; then
-        "$app" >/dev/null 2>&1 &
-        pid=$!
-        pause 8
-        say "$app"
-        pause 12
-        kill "$pid" 2>/dev/null || true
-        pause 3
-    else
+    if ! command -v "$app" >/dev/null 2>&1; then
         say "missing-$app"
+        continue
     fi
+    "$app" >/dev/null 2>&1 &
+    shown=no
+    tries=0
+    while [ "$tries" -lt 12 ]; do
+        pause 5
+        tries=$((tries + 1))
+        pid=$(pgrep -f "bin/$app" 2>/dev/null | head -1)
+        if [ -n "$pid" ] && xdotool search --onlyvisible --pid "$pid" >/dev/null 2>&1; then
+            shown=yes
+            break
+        fi
+    done
+    if [ "$shown" = yes ]; then
+        pause 4
+        say "$app"
+    else
+        say "missing-window-$app"
+    fi
+    pkill -f "bin/$app" 2>/dev/null || true
+    tries=0
+    while [ "$tries" -lt 8 ]; do
+        pid=$(pgrep -f "bin/$app" 2>/dev/null | head -1)
+        if [ -z "$pid" ]; then
+            break
+        fi
+        pause 3
+        tries=$((tries + 1))
+    done
+    pause 3
 done
 
 if command -v spark-store >/dev/null 2>&1; then
@@ -575,6 +600,18 @@ for app in gxde-file-manager gxde-control-center gxde-terminal; do
     if [ "$shown" = yes ]; then
         pause 4
         say "arabic-$app"
+        # The sidebar cuts the Arabic labels off at the window edge. Photograph the
+        # same window stretched to the full screen so the frame says whether the
+        # column is too narrow or the text is drawn outside it.
+        if [ "$app" = gxde-file-manager ]; then
+            win=$(DISPLAY=:0 XAUTHORITY="$xa" xdotool search --onlyvisible --pid "$pid" 2>/dev/null | head -1)
+            if [ -n "$win" ]; then
+                DISPLAY=:0 XAUTHORITY="$xa" xdotool windowsize "$win" 1270 780 2>/dev/null || true
+                DISPLAY=:0 XAUTHORITY="$xa" xdotool windowmove "$win" 5 5 2>/dev/null || true
+                pause 6
+                say "arabic-$app-max"
+            fi
+        fi
     else
         say "missing-window-$app"
     fi
