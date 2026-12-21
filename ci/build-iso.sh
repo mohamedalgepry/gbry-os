@@ -149,6 +149,9 @@ live-boot
 live-config
 live-config-systemd
 gxde-desktop
+# dtk6's own tool that publishes DTK/WindowRadius to XSettings. The library alone
+# cannot set it, and without the value every dtk window is square.
+libdtk6gui-bin
 xorg
 xserver-xorg-video-all
 xserver-xorg-input-all
@@ -319,10 +322,30 @@ if [ -f /home/user/.config/GXDE/gxde-dock/center-items ]; then
 else
     say dock-flag-absent
 fi
-# Restart the panel so the picture is of a dock that started with the flag in place.
+# Restart the panel so the picture is of a dock that started with the flag in place,
+# and wait for it to come back: a frame of a session with no dock at all says
+# nothing about the arrangement.
 pkill -f gxde-dock 2>/dev/null || true
-pause 12
-say dock-restarted
+dock_tries=0
+while [ "$dock_tries" -lt 12 ]; do
+    pause 5
+    dock_tries=$((dock_tries + 1))
+    if pgrep -u user -f gxde-dock >/dev/null 2>&1; then
+        break
+    fi
+done
+if pgrep -u user -f gxde-dock >/dev/null 2>&1; then
+    say "dock-restarted"
+else
+    say "dock-missing-after-restart"
+    su user -c 'DISPLAY=:0 gxde-dock' >/dev/null 2>&1 &
+    pause 15
+    if pgrep -u user -f gxde-dock >/dev/null 2>&1; then
+        say "dock-relaunched"
+    else
+        say "dock-relaunch-failed"
+    fi
+fi
 pause 6
 
 if command -v xdotool >/dev/null 2>&1; then
@@ -661,8 +684,18 @@ if [ -f /etc/xdg/deepin-decoration/light/decoration.json ]; then
 else
     say "decoration-json-absent"
 fi
-dtk=$(su user -c 'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus /usr/libexec/dtk5/DGui/bin/deepin-gui-settings --get DTK/WindowRadius' 2>/dev/null | tr -d ' \n' || true)
-say "radius-dtk5-${dtk:-none}"
+dtk=$(su user -c 'DISPLAY=:0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus /usr/libexec/dtk6/DGui/bin/deepin-gui-settings --get DTK/WindowRadius' 2>/dev/null | tr -d ' \n' || true)
+say "radius-dtk6-${dtk:-none}"
+if [ -x /usr/libexec/dtk6/DGui/bin/deepin-gui-settings ]; then
+    say dtk6-settings-tool-present
+else
+    say dtk6-settings-tool-missing
+fi
+if su user -c 'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:com.deepin.xsettings' 2>/dev/null | grep -q 'boolean true'; then
+    say xsettings-manager-present
+else
+    say xsettings-manager-absent
+fi
 
 pause 20
 say arabic-desktop

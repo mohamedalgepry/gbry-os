@@ -1,15 +1,16 @@
-From ec070a8b3c2f85cfaaf7fe464c877e2ef50c0e2f Mon Sep 17 00:00:00 2001
+From 67c4c7af0080caa2adb402acdd3e2b24c08d09ce Mon Sep 17 00:00:00 2001
 From: Gbry <gbry@localhost>
 Date: Mon, 21 Dec 2026 05:01:12 +0200
-Subject: [PATCH] Gbry: full width bar with the launcher, the apps and the tray
- in the Windows 11 order
+Subject: [PATCH] Gbry: full width bar, centred launcher and apps, tray at the
+ right, bar at the bottom
 
 ---
- debian/changelog          |  8 +++++
- frame/main.cpp            | 12 +++++++
- frame/panel/mainpanel.cpp | 74 +++++++++++++++++++++++++++++++++++++++
- frame/panel/mainpanel.h   |  1 +
- 4 files changed, 95 insertions(+)
+ debian/changelog            |  8 ++++
+ frame/main.cpp              | 12 ++++++
+ frame/panel/mainpanel.cpp   | 77 +++++++++++++++++++++++++++++++++++++
+ frame/panel/mainpanel.h     |  1 +
+ frame/util/docksettings.cpp | 17 ++++++++
+ 5 files changed, 115 insertions(+)
 
 diff --git a/debian/changelog b/debian/changelog
 index 27c152c..357f2d4 100644
@@ -58,7 +59,7 @@ index a4d3f7e..8eba2a3 100644
          // 默认情况下，图标是从XSETTINGS的Net/IconThemeName读出来的
          // 拿不到的话从qt-theme读取图标主题，拿这个兜底
 diff --git a/frame/panel/mainpanel.cpp b/frame/panel/mainpanel.cpp
-index 9b7be9c..76152c0 100644
+index 9b7be9c..9ae3dfa 100644
 --- a/frame/panel/mainpanel.cpp
 +++ b/frame/panel/mainpanel.cpp
 @@ -25,7 +25,11 @@
@@ -105,7 +106,17 @@ index 9b7be9c..76152c0 100644
      setBlurRectXRadius(0);
      setBlurRectYRadius(0);
  
-@@ -695,6 +717,58 @@ void MainPanel::adjustItemSize()
+@@ -617,6 +639,9 @@ void MainPanel::adjustItemSize()
+         if (FSTrayItem) {
+             FSTrayItem->setSuggestIconSize(FSTraySuggestIconSize);
+         }
++        // The usual case on a wide panel: everything fits, so this is the only
++        // place the centring margin would ever be set from.
++        updateCenterMargin();
+         return;
+     }
+ 
+@@ -695,6 +720,58 @@ void MainPanel::adjustItemSize()
  
      // ensure all extra space assigned
      Q_ASSERT(extraDecrease == 0);
@@ -176,6 +187,42 @@ index add40e4..1404488 100644
  
      Position m_position;
      DisplayMode m_displayMode;
+diff --git a/frame/util/docksettings.cpp b/frame/util/docksettings.cpp
+index 7b71d28..c20e25a 100644
+--- a/frame/util/docksettings.cpp
++++ b/frame/util/docksettings.cpp
+@@ -28,6 +28,8 @@
+ #include "wayland/layershellhelper.h"
+ 
+ #include <QDebug>
++#include <QDir>
++#include <QFile>
+ #include <QScopedPointer>
+ #include <QProcess>
+ #include <QProcessEnvironment>
+@@ -1118,7 +1120,22 @@ qreal DockSettings::dockRatio() const
+     return screen ? screen->devicePixelRatio() : qApp->devicePixelRatio();
+ }
+ 
++// Gbry: the Windows 11 arrangement ships the bar at the bottom of the screen. The
++// dock asks the daemon for the position when the daemon is up, and the daemon
++// answers from its own state, which on a fresh session is the shipped default
++// (top) and not the value in the system database. That is why a session could come
++// up with the bar on top while gsettings said bottom. While the arrangement flag is
++// in place the position is answered here instead, so every session agrees.
++static bool gbryArrangementEnabled()
++{
++    static const QString flag = QDir::homePath() + "/.config/GXDE/gxde-dock/center-items";
++    return QFile::exists(flag);
++}
++
+ Position DockSettings::currentPosition() const {
++    if (gbryArrangementEnabled())
++        return Dock::Bottom;
++
+     if (m_daemonAvailable) {
+         return Dock::Position(m_dockInter->position());
+     } else {
 -- 
 2.34.1
 
