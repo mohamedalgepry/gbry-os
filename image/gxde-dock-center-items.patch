@@ -1,4 +1,4 @@
-From e441ab12585797cdff28c8bfd3215b86b42f3ff2 Mon Sep 17 00:00:00 2001
+From ec070a8b3c2f85cfaaf7fe464c877e2ef50c0e2f Mon Sep 17 00:00:00 2001
 From: Gbry <gbry@localhost>
 Date: Mon, 21 Dec 2026 05:01:12 +0200
 Subject: [PATCH] Gbry: full width bar with the launcher, the apps and the tray
@@ -58,7 +58,7 @@ index a4d3f7e..8eba2a3 100644
          // 默认情况下，图标是从XSETTINGS的Net/IconThemeName读出来的
          // 拿不到的话从qt-theme读取图标主题，拿这个兜底
 diff --git a/frame/panel/mainpanel.cpp b/frame/panel/mainpanel.cpp
-index 9b7be9c..536837f 100644
+index 9b7be9c..76152c0 100644
 --- a/frame/panel/mainpanel.cpp
 +++ b/frame/panel/mainpanel.cpp
 @@ -25,7 +25,11 @@
@@ -97,10 +97,10 @@ index 9b7be9c..536837f 100644
 +    // Arabic locale Qt mirrors a left to right box, which is what put the launcher
 +    // at the far right and the tray at the far left: the panel was showing the
 +    // controller's order backwards. The arrangement we ship is the Windows 11 one,
-+    // launcher and apps together with the tray at the far end, so the panel and its
-+    // item layout are pinned. Text, fonts and translations are untouched.
++    // launcher and apps together with the tray at the far end, so the panel is
++    // pinned and its item layout follows the panel. Text, fonts and translations
++    // are untouched.
 +    setLayoutDirection(Qt::LeftToRight);
-+    m_itemLayout->setLayoutDirection(Qt::LeftToRight);
 +
      setBlurRectXRadius(0);
      setBlurRectYRadius(0);
@@ -158,7 +158,7 @@ index 9b7be9c..536837f 100644
 +                order << QString::number(static_cast<int>(item->itemType()));
 +        qDebug() << "gbry-dock-order:" << order.join(",")
 +                 << "margin:" << margins.left()
-+                 << "layout-direction:" << int(m_itemLayout->layoutDirection())
++                 << "layout-direction:" << int(layoutDirection())
 +                 << "system-right-to-left:" << QGuiApplication::isRightToLeft();
 +    }
  }
