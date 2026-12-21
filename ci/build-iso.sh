@@ -901,7 +901,7 @@ docker run --privileged --rm \
             # frame that looks unchanged can be told apart from a patch that never
             # reached the build.
             echo "dock-patch-center: $(grep -c updateCenterMargin frame/panel/mainpanel.cpp)"
-            echo "dock-patch-reorder: $(grep -c reorderItemsForWindows11 frame/panel/mainpanel.cpp)"
+            echo "dock-patch-direction: $(grep -c setLayoutDirection frame/main.cpp) $(grep -c setLayoutDirection frame/panel/mainpanel.cpp)"
             dpkg-buildpackage -us -uc -b
             # Not /tmp: live-build cleanup hooks empty /tmp before the live
             # hooks run, which is why the first install attempt found nothing.

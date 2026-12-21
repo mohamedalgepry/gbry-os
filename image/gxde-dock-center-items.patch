@@ -1,64 +1,85 @@
-From a9c4ef5e687040f40ab0cd21b30435ac46d2e5ea Mon Sep 17 00:00:00 2001
+From e441ab12585797cdff28c8bfd3215b86b42f3ff2 Mon Sep 17 00:00:00 2001
 From: Gbry <gbry@localhost>
-Date: Sun, 20 Dec 2026 12:45:23 +0200
-Subject: [PATCH] Gbry: centre the launcher and app icons in a full width panel
+Date: Mon, 21 Dec 2026 05:01:12 +0200
+Subject: [PATCH] Gbry: full width bar with the launcher, the apps and the tray
+ in the Windows 11 order
 
-Adds one start margin to the panel's item layout, computed in
-adjustItemSize() as (panel length - launcher and app icons) / 2. The stretch
-item after the icons keeps the tray and the clock at the right edge, so the
-icon group lands in the middle of the screen: the Windows 11 arrangement, on
-top of the efficient (full width) mode the dock already has.
-
-Off unless ~/.config/GXDE/gxde-dock/center-items exists, the same way the dock
-already handles mac-mode, so the image can enable it from /etc/skel and a user
-can turn it off by deleting the file. Nothing else is touched.
 ---
- debian/changelog          |  11 ++++
- frame/panel/mainpanel.cpp | 125 ++++++++++++++++++++++++++++++++++++++
- frame/panel/mainpanel.h   |   2 +
- 3 files changed, 138 insertions(+)
+ debian/changelog          |  8 +++++
+ frame/main.cpp            | 12 +++++++
+ frame/panel/mainpanel.cpp | 74 +++++++++++++++++++++++++++++++++++++++
+ frame/panel/mainpanel.h   |  1 +
+ 4 files changed, 95 insertions(+)
 
 diff --git a/debian/changelog b/debian/changelog
-index 27c152c..d4e5d2e 100644
+index 27c152c..357f2d4 100644
 --- a/debian/changelog
 +++ b/debian/changelog
-@@ -1,3 +1,14 @@
+@@ -1,3 +1,11 @@
 +gxde-dock (6.0.24-gbry1) unstable; urgency=medium
 +
-+  * Gbry: centre the launcher and the app icons in a full width panel, the
-+    Windows 11 arrangement. Off unless the flag file
-+    ~/.config/GXDE/gxde-dock/center-items exists, so the same binary still
-+    gives the Windows 10 shape (efficient) and the Mac shape (fashion).
-+  * No other behaviour is touched: the panel's items, sizes, animation, tray
-+    and menus are as shipped.
++  * Gbry: full width bar with the launcher and the app icons centred and the
++    tray at the far right edge, with the layout direction pinned so an Arabic
++    session does not mirror the bar.
 +
-+ -- Gbry <gbry@localhost>  Sun, 20 Dec 2026 12:45:00 +0200
++ -- Gbry <gbry@localhost>  Mon, 21 Dec 2026 05:02:00 +0200
 +
  gxde-dock (6.0.24) UNRELEASED; urgency=medium
  
    [ shenmo ]
+diff --git a/frame/main.cpp b/frame/main.cpp
+index a4d3f7e..8eba2a3 100644
+--- a/frame/main.cpp
++++ b/frame/main.cpp
+@@ -40,6 +40,7 @@
+ #include <QSettings>
+ #include <QSet>
+ #include <QApplication>
++#include <QGuiApplication>
+ #include <QDBusServiceWatcher>
+ #include <QWidget>
+ #include <QWindow>
+@@ -219,6 +220,17 @@ int main(int argc, char *argv[])
+     // not make QApplication quit before the replacement output appears.
+     app.setQuitOnLastWindowClosed(false);
+ 
++    // Gbry: the bar reads left to right in every session language. With an Arabic
++    // locale Qt mirrors every left to right box, which is what showed the dock's
++    // item order backwards: launcher at the far right, tray at the far left. The
++    // arrangement we ship is the Windows 11 one, launcher and apps together with
++    // the tray at the far end, so the dock pins its layout direction instead of
++    // following the locale. Translations, fonts and text are untouched.
++    const bool systemRightToLeft = QGuiApplication::isRightToLeft();
++    QGuiApplication::setLayoutDirection(Qt::LeftToRight);
++    qDebug() << "gbry-dock-layout-direction: left-to-right, session was right-to-left:"
++             << systemRightToLeft;
++
+     if (waylandSession) {
+         // 默认情况下，图标是从XSETTINGS的Net/IconThemeName读出来的
+         // 拿不到的话从qt-theme读取图标主题，拿这个兜底
 diff --git a/frame/panel/mainpanel.cpp b/frame/panel/mainpanel.cpp
-index 9b7be9c..4566964 100644
+index 9b7be9c..536837f 100644
 --- a/frame/panel/mainpanel.cpp
 +++ b/frame/panel/mainpanel.cpp
-@@ -25,7 +25,9 @@
+@@ -25,7 +25,11 @@
  #include "wayland/layershellhelper.h"
  
  #include <QBoxLayout>
 +#include <QDir>
  #include <QDragEnterEvent>
 +#include <QFile>
++#include <QGuiApplication>
++#include <QStringList>
  #include <QApplication>
  #include <QScreen>
  #include <QGraphicsView>
-@@ -38,6 +40,16 @@
+@@ -38,6 +42,15 @@
  static QPointer<DockItem> DraggingItem = nullptr;
  static PlaceholderItem *RequestDockItem = nullptr;
  
-+// Gbry: centre the launcher and the app icons in a full width panel, which is the
-+// Windows 11 arrangement. Off unless the flag file exists, the same way the dock
-+// already switches mac-mode and its other local options, so a build can enable it
-+// with one file in /etc/skel and a user can turn it off by deleting the file.
++// Gbry: the Windows 11 arrangement is opt in, the same way the dock already
++// handles mac-mode: the image enables it from /etc/skel and a user turns it off
++// by deleting the file.
 +static bool centerItemsEnabled()
 +{
 +    static const QString flag = QDir::homePath() + "/.config/GXDE/gxde-dock/center-items";
@@ -68,26 +89,34 @@ index 9b7be9c..4566964 100644
  const char *RequestDockKey = "RequestDock";
  const char *RequestDockKeyFallback = "text/plain";
  
-@@ -244,6 +256,11 @@ void MainPanel::paintEvent(QPaintEvent *e)
- void MainPanel::showEvent(QShowEvent *e)
- {
-     DBlurEffectWidget::showEvent(e);
+@@ -58,6 +71,15 @@ MainPanel::MainPanel(DockItemController *controller, QWidget *parent)
+     m_itemLayout->setSpacing(0);
+     m_itemLayout->setContentsMargins(0, 0, 0, 0);
+ 
++    // Gbry: the bar reads left to right whatever the session language is. With an
++    // Arabic locale Qt mirrors a left to right box, which is what put the launcher
++    // at the far right and the tray at the far left: the panel was showing the
++    // controller's order backwards. The arrangement we ship is the Windows 11 one,
++    // launcher and apps together with the tray at the far end, so the panel and its
++    // item layout are pinned. Text, fonts and translations are untouched.
++    setLayoutDirection(Qt::LeftToRight);
++    m_itemLayout->setLayoutDirection(Qt::LeftToRight);
 +
-+    // Gbry: the panel's stylesheet sets a zero padding, which Qt turns into zero
-+    // layout margins when the widget is polished, so the centring margin is put
-+    // back here once the panel is shown.
+     setBlurRectXRadius(0);
+     setBlurRectYRadius(0);
+ 
+@@ -695,6 +717,58 @@ void MainPanel::adjustItemSize()
+ 
+     // ensure all extra space assigned
+     Q_ASSERT(extraDecrease == 0);
++
 +    updateCenterMargin();
- }
- 
- bool MainPanel::eventFilter(QObject *watched, QEvent *event)
-@@ -452,6 +469,111 @@ QSize MainPanel::resizeDockPlugins(QSize oldSize, Dock::Position dockPlace, QSiz
-     }
- }
- 
++}
++
 +// Gbry: the launcher and the app icons sit at the start of the layout and the
-+// stretch item after them pushes the tray and the clock to the right edge, so
-+// shifting the layout's start margin by (panel length - icon group) / 2 puts that
-+// group in the middle of the screen and leaves everything after it untouched.
++// stretch item after them pushes the tray to the far edge, so shifting the
++// layout's start margin by (panel length - icon group) / 2 puts that group in the
++// middle of the screen and leaves everything after it untouched.
 +void MainPanel::updateCenterMargin()
 +{
 +    QMargins margins(0, 0, 0, 0);
@@ -95,11 +124,6 @@ index 9b7be9c..4566964 100644
 +    if (centerItemsEnabled() && m_displayMode != Dock::Fashion) {
 +        const bool horizontal = m_position == Dock::Top || m_position == Dock::Bottom;
 +
-+        // The panel is one left to right box, so a start margin shifts everything
-+        // that follows it: the icon group lands at (margin + the width of every item
-+        // the layout puts before it). Centring therefore means measuring from the
-+        // first launcher or app item, not from the start of the panel, or the group
-+        // lands to the right of the middle by exactly the width of what precedes it.
 +        int group = 0;
 +        int before = 0;
 +        bool inGroup = false;
@@ -125,100 +149,30 @@ index 9b7be9c..4566964 100644
 +    if (m_itemLayout->contentsMargins() != margins)
 +        m_itemLayout->setContentsMargins(margins);
 +
-+    reorderItemsForWindows11();
-+}
-+
-+// Gbry: Windows 11 reads [launcher][apps] in the middle of the bar with the clock
-+// and the tray at the far edge. The controller's order is the opposite way round
-+// ([tray plugins][apps][launcher]), so the layout is rebuilt into the order the bar
-+// should read. It runs from the same place the centring margin is computed, and only
-+// when the order it wants differs from the one on screen, so it never fights the
-+// controller while it is managing items.
-+void MainPanel::reorderItemsForWindows11()
-+{
-+    if (!centerItemsEnabled() || m_displayMode == Dock::Fashion)
-+        return;
-+
-+    QList<DockItem *> launchers;
-+    QList<DockItem *> apps;
-+    QList<DockItem *> rest;
-+    for (const auto &item : m_itemController->itemList()) {
-+        if (!item)
-+            continue;
-+        if (m_itemController->itemIsInContainer(item)) {
-+            rest << item;
-+            continue;
-+        }
-+        switch (item->itemType()) {
-+        case DockItem::Launcher:
-+            launchers << item;
-+            break;
-+        case DockItem::App:
-+            apps << item;
-+            break;
-+        default:
-+            rest << item;
-+            break;
-+        }
++    // One line per resize so the build log can show what the bar was built from:
++    // the controller's item types in order and the direction the layout got.
++    if (centerItemsEnabled() && m_displayMode != Dock::Fashion) {
++        QStringList order;
++        for (const auto &item : m_itemController->itemList())
++            if (item)
++                order << QString::number(static_cast<int>(item->itemType()));
++        qDebug() << "gbry-dock-order:" << order.join(",")
++                 << "margin:" << margins.left()
++                 << "layout-direction:" << int(m_itemLayout->layoutDirection())
++                 << "system-right-to-left:" << QGuiApplication::isRightToLeft();
 +    }
-+
-+    const QList<DockItem *> wanted = launchers + apps + rest;
-+
-+    // Compare against the widgets the layout holds, ignoring the spacing item it
-+    // also carries, so the reorder only happens when the order really differs.
-+    QList<QWidget *> current;
-+    for (int i = 0; i < m_itemLayout->count(); ++i) {
-+        if (QWidget *w = m_itemLayout->itemAt(i)->widget())
-+            current << w;
-+    }
-+    if (current.size() < wanted.size())
-+        return;
-+
-+    bool same = true;
-+    for (int i = 0; i < wanted.size() && same; ++i) {
-+        if (current.at(i) != static_cast<QWidget *>(wanted.at(i)))
-+            same = false;
-+    }
-+    if (same)
-+        return;
-+
-+    for (auto *item : wanted)
-+        m_itemLayout->removeWidget(item);
-+    int index = 0;
-+    for (auto *item : wanted)
-+        m_itemLayout->insertWidget(index++, item);
-+}
-+
- ///
- /// \brief MainPanel::adjustItemSize adjust all dock item size to fit panel size,
- /// for optimize cpu usage, DO NOT call this func immediately, you should use m_itemAdjustTimer
-@@ -617,6 +739,7 @@ void MainPanel::adjustItemSize()
-         if (FSTrayItem) {
-             FSTrayItem->setSuggestIconSize(FSTraySuggestIconSize);
-         }
-+        updateCenterMargin();
-         return;
-     }
- 
-@@ -695,6 +818,8 @@ void MainPanel::adjustItemSize()
- 
-     // ensure all extra space assigned
-     Q_ASSERT(extraDecrease == 0);
-+
-+    updateCenterMargin();
  }
  
  ///
 diff --git a/frame/panel/mainpanel.h b/frame/panel/mainpanel.h
-index add40e4..afc8eff 100644
+index add40e4..1404488 100644
 --- a/frame/panel/mainpanel.h
 +++ b/frame/panel/mainpanel.h
-@@ -97,6 +97,8 @@ private slots:
+@@ -97,6 +97,7 @@ private slots:
  
  private:
      QSize resizeDockPlugins(QSize oldSize, Dock::Position dockPlace, QSize suggestSize);
 +    void updateCenterMargin();
-+    void reorderItemsForWindows11();
  
      Position m_position;
      DisplayMode m_displayMode;

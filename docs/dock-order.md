@@ -65,3 +65,27 @@ Two things to check before changing the code again:
 
 If the controller is the authority, the change belongs there (or in the daemon's stored
 item order), not in `mainpanel.cpp`.
+
+## The order was mirrored, not reordered (found 21 Dec)
+
+The bar read `[tray][apps][launcher]` in both the English and the Arabic pass of
+the same boot, which is the exact reverse of the controller's list
+(`LauncherItem`, the apps, the stretch, the container, the plugins) and of the
+panel's own layout. That is Qt mirroring: the session runs with an Arabic
+locale, `QGuiApplication::isRightToLeft()` is true, and every `LeftToRight` box
+is laid out backwards. Nothing was wrong with the item order, so no amount of
+reordering the list could change what the frame showed.
+
+The fix pins the direction instead of the order:
+
+* `frame/main.cpp` calls `QGuiApplication::setLayoutDirection(Qt::LeftToRight)`
+  and logs `gbry-dock-layout-direction` with the direction it replaced.
+* `MainPanel` pins its own `layoutDirection` and its item layout as well.
+* The centring margin from `updateCenterMargin()` then applies to the physical
+  left, which is what makes the launcher and the apps land in the middle of the
+  screen with the tray at the far right.
+* `adjustItemSize()` logs `gbry-dock-order:` with the item types, the margin and
+  the layout direction, so the session log shows what the bar was built from.
+
+Translations, fonts and text are untouched: only the direction of the bar
+changes.
