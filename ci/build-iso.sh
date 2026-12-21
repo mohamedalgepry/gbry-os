@@ -322,6 +322,19 @@ if [ -f /home/user/.config/GXDE/gxde-dock/center-items ]; then
 else
     say dock-flag-absent
 fi
+# Which dock processes are alive, and with which home: a dock started with the
+# wrong HOME cannot find the arrangement flag, and that shows up as a bar on the
+# wrong edge with its icons left aligned.
+say "dock-procs-$(pgrep -u user -c -f gxde-dock 2>/dev/null || echo 0)"
+for dock_pid in $(pgrep -u user -f gxde-dock 2>/dev/null); do
+    echo "GBRY-DOCKPID $dock_pid home=$(tr '\0' '\n' < /proc/$dock_pid/environ 2>/dev/null | grep -m1 '^HOME=' || echo none)" >> /dev/ttyS0 2>/dev/null || true
+done
+# The dock's own account of what it did, from the session journal.
+{
+    echo "GBRY-DOCKLOG begin"
+    journalctl -b -o cat --no-pager 2>/dev/null | grep -a "gbry-" | tail -30
+    echo "GBRY-DOCKLOG end"
+} >> /dev/ttyS0 2>/dev/null || true
 # Restart the panel so the picture is of a dock that started with the flag in place,
 # and wait for it to come back: a frame of a session with no dock at all says
 # nothing about the arrangement.
