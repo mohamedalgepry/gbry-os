@@ -45,3 +45,23 @@ the order it computes differs from the current one, or it will fight the control
 Verify with `ci/verify.sh` (it does not render), then one image build, and look at
 `frames-uefi/tour/desktop.png`: launcher first in the middle group, clock and tray at
 the right edge.
+
+## What the reorder attempt showed (run 50690521148)
+
+`reorderItemsForWindows11()` is in the built package (`dock-patch-reorder: 2` in the
+build log, and `installed dock: gxde-dock 6.0.24-gbry1`), and the bar still reads
+`[clock and tray][apps][launcher]` in both the English and the Arabic pass. So the
+reorder either returns before touching the layout or is undone right after it.
+
+Two things to check before changing the code again:
+
+1. Log the order it sees. In `reorderItemsForWindows11()` print
+   `m_itemController->itemList()` types and the current layout widget order with
+   `qDebug()`, which lands in the session log.
+2. `DockItemController` builds `m_itemList` itself: `m_itemList.append(new LauncherItem)`
+   at `dockitemcontroller.cpp:275`, app items inserted at a computed index (lines 375
+   and 451), and `sortPluginItems()` (line 563) sorts everything from the first plugin
+   to the end. Any of those can put the launcher last regardless of the layout.
+
+If the controller is the authority, the change belongs there (or in the daemon's stored
+item order), not in `mainpanel.cpp`.
